@@ -253,15 +253,28 @@ const cssId='fs-unified-page-header-css';
 if(!document.getElementById(cssId)){
  const style=document.createElement('style');
  style.id=cssId;
- style.textContent=".fs-unified-page-header{position:sticky!important;top:0!important;z-index:70!important;box-sizing:border-box;border:1px solid rgba(113,104,198,.20)!important;border-radius:16px!important;padding:18px 22px!important;margin-bottom:18px!important;background:linear-gradient(115deg,rgba(237,240,255,.97),rgba(250,249,255,.98))!important;box-shadow:0 7px 24px rgba(31,37,83,.08)!important;-webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px)}\n.fs-unified-page-header h1,.fs-unified-page-header h2,.fs-unified-page-header .page-title{color:#202846!important;font-weight:750!important;letter-spacing:-.025em}\n.fs-unified-page-header button,.fs-unified-page-header a.btn,.fs-unified-page-header .btn{border-radius:10px!important;transition:background-color .16s ease,box-shadow .16s ease}\n.fs-unified-page-header button:focus-visible,.fs-unified-page-header a:focus-visible{outline:2px solid #6553c8!important;outline-offset:2px!important}\n.fs-unified-page-header input,.fs-unified-page-header select{border-radius:10px!important}\n@media(max-width:760px){.fs-unified-page-header{padding:12px 14px!important;border-radius:12px!important}.fs-unified-page-header h1,.fs-unified-page-header h2{font-size:1.3rem!important}}";
+ style.textContent="body.fs-authenticated-workspace .fs-unified-page-header{position:sticky!important;top:0!important;z-index:70!important;box-sizing:border-box;border:1px solid rgba(113,104,198,.20)!important;border-radius:16px!important;padding:18px 22px!important;margin-bottom:18px!important;background:linear-gradient(115deg,rgba(237,240,255,.97),rgba(250,249,255,.98))!important;box-shadow:0 7px 24px rgba(31,37,83,.08)!important;-webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px)}\nbody.fs-authenticated-workspace .fs-unified-page-header h1,body.fs-authenticated-workspace .fs-unified-page-header h2,body.fs-authenticated-workspace .fs-unified-page-header .page-title{color:#202846!important;font-weight:750!important;letter-spacing:-.025em}\nbody.fs-authenticated-workspace .fs-unified-page-header button,body.fs-authenticated-workspace .fs-unified-page-header a.btn,body.fs-authenticated-workspace .fs-unified-page-header .btn{border-radius:10px!important;transition:background-color .16s ease,box-shadow .16s ease}\nbody.fs-authenticated-workspace .fs-unified-page-header button:focus-visible,body.fs-authenticated-workspace .fs-unified-page-header a:focus-visible{outline:2px solid #6553c8!important;outline-offset:2px!important}\nbody.fs-authenticated-workspace .fs-unified-page-header input,body.fs-authenticated-workspace .fs-unified-page-header select{border-radius:10px!important}\n@media(max-width:760px){body.fs-authenticated-workspace .fs-unified-page-header{padding:12px 14px!important;border-radius:12px!important}body.fs-authenticated-workspace .fs-unified-page-header h1,body.fs-authenticated-workspace .fs-unified-page-header h2{font-size:1.3rem!important}}";
  document.head.appendChild(style);
 }
-const norm=t=>String(t||'').replace(/\s+/g,' ').trim().toLowerCase();
+const norm=t=>String(t||'').replace(/\\s+/g,' ').trim().toLowerCase();
+function workspaceActive(){
+ // Do not style login, sign-up, password recovery, or other public-facing screens.
+ const nav=[...document.querySelectorAll('aside,.sidebar,#sidebar,[role="navigation"]')].find(el=>{
+  const style=getComputedStyle(el);
+  if(style.display==='none'||style.visibility==='hidden'||!el.getClientRects().length)return false;
+  const labels=norm(el.textContent);
+  return labels.includes('dashboard') && (labels.includes('accounting')||labels.includes('users')||labels.includes('reports'));
+ });
+ if(!nav)return false;
+ const password=[...document.querySelectorAll('input[type="password"]')].some(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+ return !password;
+}
+
 function isCandidate(h){
  if(!h.isConnected||!h.getClientRects().length)return false;
  if(h.closest('nav,aside,dialog,[role="dialog"],.modal,.modal-content,table,[data-fs-draft-ui],.card,.widget,.chart'))return false;
  const t=norm(h.textContent);if(t.length<3||t.length>90)return false;
- if(h.closest('[hidden],[aria-hidden="true"]'))return false;
+ if(h.closest('[hidden],[aria-hidden="true"],form:has(input[type="password"]),#login,#login-page,.login,.login-container,.auth-container,[data-page="login"]'))return false;
  return true;
 }
 function locateHeader(h){
@@ -276,8 +289,14 @@ function locateHeader(h){
  return best||h.parentElement;
 }
 function scan(){
+ const active=workspaceActive();
+ document.body.classList.toggle('fs-authenticated-workspace',active);
+ if(!active){
+  document.querySelectorAll('.fs-unified-page-header').forEach(el=>el.classList.remove('fs-unified-page-header'));
+  return;
+ }
  for(const h of document.querySelectorAll('h1,h2')){
-  if(!isCandidate(h)||h.closest('.fs-unified-page-header'))continue;
+  if(!isCandidate(h)||h.closest('body.fs-authenticated-workspace .fs-unified-page-header'))continue;
   const section=h.closest('main,section,[role="main"],.page,.page-section,.tab-panel');
   if(section){
    const earlier=[...section.querySelectorAll('h1,h2')].some(x=>x!==h&&x.getClientRects().length&&(x.compareDocumentPosition(h)&Node.DOCUMENT_POSITION_FOLLOWING));
@@ -290,8 +309,8 @@ function scan(){
 let queued=false;
 function schedule(){if(queued)return;queued=true;setTimeout(()=>{queued=false;scan()},150)}
 new MutationObserver(records=>{
- if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('h1,h2,header,.page-header,.section-header,section,main')||n.querySelector?.('h1,h2')))))schedule();
-}).observe(document.documentElement,{childList:true,subtree:true});
+ if(records.some(r=>r.type==='attributes'||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('h1,h2,header,.page-header,.section-header,section,main,aside,.sidebar,#sidebar')||n.querySelector?.('h1,h2,aside,.sidebar')))))schedule();
+}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','aria-hidden']});
 document.addEventListener('DOMContentLoaded',schedule);
 schedule();
 })();
