@@ -244,3 +244,54 @@ new MutationObserver(records=>{
 document.addEventListener('DOMContentLoaded',schedule);
 schedule();
 })();
+
+
+/* Unified page-header styling: visual-only enhancement for main workspaces. */
+(function(){
+'use strict';
+const cssId='fs-unified-page-header-css';
+if(!document.getElementById(cssId)){
+ const style=document.createElement('style');
+ style.id=cssId;
+ style.textContent=".fs-unified-page-header{position:sticky!important;top:0!important;z-index:70!important;box-sizing:border-box;border:1px solid rgba(113,104,198,.20)!important;border-radius:16px!important;padding:18px 22px!important;margin-bottom:18px!important;background:linear-gradient(115deg,rgba(237,240,255,.97),rgba(250,249,255,.98))!important;box-shadow:0 7px 24px rgba(31,37,83,.08)!important;-webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px)}\n.fs-unified-page-header h1,.fs-unified-page-header h2,.fs-unified-page-header .page-title{color:#202846!important;font-weight:750!important;letter-spacing:-.025em}\n.fs-unified-page-header button,.fs-unified-page-header a.btn,.fs-unified-page-header .btn{border-radius:10px!important;transition:background-color .16s ease,box-shadow .16s ease}\n.fs-unified-page-header button:focus-visible,.fs-unified-page-header a:focus-visible{outline:2px solid #6553c8!important;outline-offset:2px!important}\n.fs-unified-page-header input,.fs-unified-page-header select{border-radius:10px!important}\n@media(max-width:760px){.fs-unified-page-header{padding:12px 14px!important;border-radius:12px!important}.fs-unified-page-header h1,.fs-unified-page-header h2{font-size:1.3rem!important}}";
+ document.head.appendChild(style);
+}
+const norm=t=>String(t||'').replace(/\s+/g,' ').trim().toLowerCase();
+function isCandidate(h){
+ if(!h.isConnected||!h.getClientRects().length)return false;
+ if(h.closest('nav,aside,dialog,[role="dialog"],.modal,.modal-content,table,[data-fs-draft-ui],.card,.widget,.chart'))return false;
+ const t=norm(h.textContent);if(t.length<3||t.length>90)return false;
+ if(h.closest('[hidden],[aria-hidden="true"]'))return false;
+ return true;
+}
+function locateHeader(h){
+ let node=h.parentElement,best=null,depth=0;
+ while(node && node!==document.body && depth++<5){
+  if(node.matches('main,[role="main"],nav,aside'))break;
+  if(node.querySelector('table,canvas,iframe,.chart-container,.recharts-wrapper'))break;
+  if(node.querySelectorAll('h1,h2').length>1||node.children.length>14)break;
+  if(node.querySelector('button,.btn,input[type="date"]')||node.matches('header,.page-header,.section-header,.page-toolbar,.top-toolbar,.content-header'))best=node;
+  node=node.parentElement;
+ }
+ return best||h.parentElement;
+}
+function scan(){
+ for(const h of document.querySelectorAll('h1,h2')){
+  if(!isCandidate(h)||h.closest('.fs-unified-page-header'))continue;
+  const section=h.closest('main,section,[role="main"],.page,.page-section,.tab-panel');
+  if(section){
+   const earlier=[...section.querySelectorAll('h1,h2')].some(x=>x!==h&&x.getClientRects().length&&(x.compareDocumentPosition(h)&Node.DOCUMENT_POSITION_FOLLOWING));
+   if(earlier)continue;
+  }
+  const header=locateHeader(h);
+  if(header&&header!==document.body&&!header.querySelector('table,canvas,iframe'))header.classList.add('fs-unified-page-header');
+ }
+}
+let queued=false;
+function schedule(){if(queued)return;queued=true;setTimeout(()=>{queued=false;scan()},150)}
+new MutationObserver(records=>{
+ if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('h1,h2,header,.page-header,.section-header,section,main')||n.querySelector?.('h1,h2')))))schedule();
+}).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener('DOMContentLoaded',schedule);
+schedule();
+})();
