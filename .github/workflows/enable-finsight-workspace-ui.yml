@@ -23,8 +23,11 @@ jobs:
           # The main HTML contains print-template strings with literal </body> tags.
           # Do NOT insert into those templates; put the loader after the document.
           tag = '<script defer src="keyword-select-search.js?v=20261129-topnav"></script>'
-          content = content.replace(tag + '\\n', '').replace(tag, '')
-          content = content.rstrip() + '\\n' + tag + '\\n'
+          # Remove any earlier loader, including escaped-newline artifacts.
+          content = content.replace(chr(92) + 'n' + tag + chr(92) + 'n', '')
+          content = content.replace(tag + chr(92) + 'n', '')
+          content = content.replace(tag, '')
+          content = content.rstrip(chr(92) + 'n' + ' \\t\\r\\n') + chr(10) + tag + chr(10)
           page.write_text(content, encoding='utf-8')
           print('Moved the workspace script to the actual end of index.html.')
           print('Index ending:', repr(content[-180:]))
