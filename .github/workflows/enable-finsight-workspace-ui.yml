@@ -1,0 +1,41 @@
+name: Enable FinSight shared workspace UI
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/enable-finsight-workspace-ui.yml'
+permissions:
+  contents: write
+jobs:
+  attach-workspace-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Ensure the shared UI script is loaded by the application
+        shell: python
+        run: |
+          from pathlib import Path
+          import re
+          page = Path('index.html')
+          content = page.read_text(encoding='utf-8')
+          if re.search(r'<script\b[^>]*\bsrc\s*=\s*["\'][^"\']*keyword-select-search\.js', content, re.I):
+              print('Shared script already directly included. No changes.')
+          else:
+              tag = '<script defer src="keyword-select-search.js?v=20261129-topnav"></script>\n'
+              last_close = list(re.finditer(r'</body\s*>', content, flags=re.I))
+              if not last_close:
+                  raise RuntimeError('Cannot locate closing body tag; refusing to alter application.')
+              at = last_close[-1].start()
+              page.write_text(content[:at] + tag + content[at:], encoding='utf-8')
+              print('Added one script tag to the end of the application body.')
+      - name: Commit only index.html when changed
+        run: |
+          if ! git diff --quiet -- index.html; then
+            git config user.name "FinSight UI deployment"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add index.html
+            git commit -m "Load shared FinSight workspace UI directly from index"
+            git push
+          fi
