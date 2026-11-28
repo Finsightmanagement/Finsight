@@ -340,4 +340,50 @@ new MutationObserver(records=>{
 document.addEventListener('DOMContentLoaded',schedule);schedule();
 })();
 
+
+/* Dashboard header composition: move existing filter controls, not clones.
+   Only the Dashboard gets the extra row; all IDs and listeners remain intact. */
+(function(){
+'use strict';
+if(window.__fsDashboardHeaderMerged)return;
+window.__fsDashboardHeaderMerged=true;
+const style=document.createElement('style');
+style.id='fs-dashboard-unified-toolbar-css';
+style.textContent="body.fs-top-nav-ready.fs-dashboard-header-expanded .app>.main>.topbar{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto!important;align-items:center!important;gap:14px 16px!important;padding:18px 24px 16px!important}\nbody.fs-top-nav-ready.fs-dashboard-header-expanded .app>.main>.topbar>.title{grid-column:1;grid-row:1;min-width:0}\nbody.fs-top-nav-ready.fs-dashboard-header-expanded .app>.main>.topbar>.fs-page-refresh-actions{grid-column:2;grid-row:1;justify-self:end}\nbody.fs-top-nav-ready.fs-dashboard-header-expanded .app>.main>.topbar>#fs-dashboard-header-controls{grid-column:1/-1;grid-row:2;display:flex!important;justify-content:flex-start!important;align-items:end;flex-wrap:wrap;gap:10px 12px;width:100%;margin:0!important;padding-top:12px;border-top:1px solid rgba(133,115,204,.15)}\nbody.fs-top-nav-ready.fs-dashboard-header-expanded #fs-dashboard-header-controls .field{min-width:160px}\nbody.fs-top-nav-ready.fs-dashboard-header-expanded #fs-dashboard-header-controls .field label{display:block;margin-bottom:5px}\nbody.fs-top-nav-ready.fs-dashboard-header-expanded #fs-dashboard-header-controls .btn{white-space:nowrap}\n@media(max-width:750px){body.fs-top-nav-ready.fs-dashboard-header-expanded .app>.main>.topbar{padding:14px!important;gap:10px!important}body.fs-top-nav-ready.fs-dashboard-header-expanded #fs-dashboard-header-controls .field{min-width:135px;flex:1}}\n@media print{body.fs-dashboard-header-expanded #fs-dashboard-header-controls{display:none!important}}";
+document.head.appendChild(style);
+let savedParent=null,savedNext=null,controls=null;
+function sync(){
+ const header=document.querySelector('.app > .main > .topbar');
+ const dashboard=document.getElementById('dashboard');
+ const toolbar=controls||dashboard?.querySelector('.toolbar:has(#dashboardFrom):has(#dashboardTo):has(#applyDashboardDates)');
+ if(!header||!dashboard||!toolbar)return;
+ const show=dashboard.classList.contains('active')&&document.body.classList.contains('fs-top-nav-ready');
+ if(show){
+  if(!controls){
+   controls=toolbar;savedParent=toolbar.parentNode;savedNext=toolbar.nextSibling;
+   toolbar.id='fs-dashboard-header-controls';
+  }
+  if(controls.parentNode!==header)header.appendChild(controls);
+  document.body.classList.add('fs-dashboard-header-expanded');
+ }else if(controls){
+  document.body.classList.remove('fs-dashboard-header-expanded');
+  if(savedParent?.isConnected&&controls.parentNode!==savedParent){
+   if(savedNext?.parentNode===savedParent)savedParent.insertBefore(controls,savedNext);
+   else savedParent.insertBefore(controls,savedParent.firstChild);
+  }
+ }
+}
+let queued=false;
+function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;sync()})}
+const observer=new MutationObserver(records=>{
+ if(records.some(r=>r.type==='attributes'&&(
+  r.target===document.body||r.target.id==='dashboard'||r.target.id==='onlineAuthGate'
+ )))schedule();
+});
+observer.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['class']});
+document.addEventListener('DOMContentLoaded',schedule);
+document.addEventListener('finsight:cloud-state-loaded',schedule);
+schedule();
+})();
+
 })();
