@@ -20,16 +20,14 @@ jobs:
           import re
           page = Path('index.html')
           content = page.read_text(encoding='utf-8')
-          if re.search(r'<script\b[^>]*\bsrc\s*=\s*["\'][^"\']*keyword-select-search\.js', content, re.I):
-              print('Shared script already directly included. No changes.')
-          else:
-              tag = '<script defer src="keyword-select-search.js?v=20261129-topnav"></script>\n'
-              last_close = list(re.finditer(r'</body\s*>', content, flags=re.I))
-              if not last_close:
-                  raise RuntimeError('Cannot locate closing body tag; refusing to alter application.')
-              at = last_close[-1].start()
-              page.write_text(content[:at] + tag + content[at:], encoding='utf-8')
-              print('Added one script tag to the end of the application body.')
+          # The main HTML contains print-template strings with literal </body> tags.
+          # Do NOT insert into those templates; put the loader after the document.
+          tag = '<script defer src="keyword-select-search.js?v=20261129-topnav"></script>'
+          content = content.replace(tag + '\\n', '').replace(tag, '')
+          content = content.rstrip() + '\\n' + tag + '\\n'
+          page.write_text(content, encoding='utf-8')
+          print('Moved the workspace script to the actual end of index.html.')
+          print('Index ending:', repr(content[-180:]))
       - name: Commit only index.html when changed
         run: |
           if ! git diff --quiet -- index.html; then
