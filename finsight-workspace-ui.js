@@ -192,7 +192,7 @@ new MutationObserver(records=>{
   if(r.type==='attributes'){
    if(el===document.body||el?.id==='onlineAuthGate'||el?.matches?.('.page,.nav-item[data-page],.report-panel,.report-tab')){needs=true;break;}
   }else if(r.type==='childList'){
-   if((el?.id==='stock12body'||el?.classList?.contains('fs-ui-header-controls')||el?.matches?.('.app > .main,.app > .main > .page,.app > .main > .topbar,.app > .sidebar'))||
+   if((el?.id==='stock12body'||(el?.classList?.contains('fs-ui-header-controls')||!!el?.closest?.('.fs-ui-header-controls'))||el?.matches?.('.app > .main,.app > .main > .page,.app > .main > .topbar,.app > .sidebar'))||
      [...r.addedNodes].some(n=>n.nodeType===1&&n.matches?.('.page,.section-title,.toolbar,.fs510-toolbar,.report-controls,.report-tabs,.nav-item[data-page]'))){needs=true;break;}
   }
  }
