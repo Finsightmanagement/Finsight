@@ -176,3 +176,6 @@ body.fs-workspace-ready .app>.main>.page{min-width:0}
   min-width:135px;max-width:none;flex:1;
  }
 }
+
+/* Duplicate legacy Inventory action labels are not shown twice in the shared header. */
+.fs-ui-header-controls button.fs-ui-repeated-action{display:none!important}
