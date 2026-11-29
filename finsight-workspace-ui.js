@@ -71,8 +71,12 @@ const sectionCandidates=page=>{
  if(title)result.push(title);
  const toolbar=$(':scope > .toolbar',page);
  if(toolbar&&toolbar.querySelector('button,select,input'))result.push(toolbar);
- for(const sel of [':scope > .report-tabs',':scope > .recon-tabs',':scope > .stock-tabs',':scope > .tabs']){
+ for(const sel of [':scope > .report-tabs',':scope > .sr-toolbar',':scope > .recon-tabs',':scope > .stock-tabs',':scope > .tabs']){
    const node=$(sel,page);if(node&&!result.includes(node))result.push(node);
+ }
+ if(page.id==='stock-take-clerk'){
+  const stockToolbar=$('#stock12newbar',page);
+  if(stockToolbar)result.push(stockToolbar);
  }
  return result;
 };
@@ -98,8 +102,20 @@ function arrange(){
   header.appendChild(holder);
   state.active={holder,moved:[]};
  }
- for(const el of sectionCandidates(section)){
-  if(el.parentNode!==section)continue;
+ const candidates=sectionCandidates(section);
+ // Stock Take recreates its toolbar when changing mode. Discard any former
+ // detached toolbar before moving the newly rendered one.
+ for(const record of [...state.active.moved]){
+  if(record.el.id==='stock12newbar' && record.el.parentNode===holder &&
+     candidates.some(el=>el.id==='stock12newbar' && el!==record.el)){
+    record.el.remove();
+    state.active.moved.splice(state.active.moved.indexOf(record),1);
+  }
+ }
+ for(const el of candidates){
+  if(!el.parentNode||el.parentNode===holder)continue;
+  if(el.parentNode!==section&&el.id!=='stock12newbar')continue;
+  if(state.active.moved.some(record=>record.el===el))continue;
   state.active.moved.push({el,parent:el.parentNode,next:el.nextSibling});
   el.classList.add('fs-ui-moved');
   holder.appendChild(el);
