@@ -110,7 +110,7 @@ function cleanRepeatedHeaderActions(holder){
  for(const button of buttons){
   button.classList.remove('fs-ui-repeated-action');
   button.removeAttribute('data-fs-ui-duplicate');
-  const label=(button.textContent||'').replace(/\\s+/g,' ').trim().toLowerCase();
+  const label=(button.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
   if(!label)continue;
   // Do not deduplicate generic controls used by different report widgets.
   if(!['purchase / recipe items','menu items & recipes','semi-finished goods','supplier price list','opening stock','closing stock'].includes(label))continue;
