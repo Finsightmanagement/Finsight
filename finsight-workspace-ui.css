@@ -113,3 +113,24 @@ body.fs-workspace-ready .app>.main>.page{min-width:0}
  body:has(#onlineAuthGate.hidden):not(.online-loading) .app{padding-top:0!important}
  body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main>.topbar{position:static!important;box-shadow:none!important}
 }
+/* Special sections: match the same unified card without duplicating controls. */
+.fs-ui-header-controls>.fs-ui-moved.sr-toolbar{
+ display:flex!important;gap:9px!important;flex-wrap:wrap!important;width:100%;
+ margin:0!important;padding:0!important;background:transparent!important;
+}
+.fs-ui-header-controls>.fs-ui-moved.sr-toolbar .sr-tab,
+.fs-ui-header-controls>.fs-ui-moved.sr-toolbar .sr-btn{
+ border-radius:12px!important;border:1px solid #d7cef8!important;
+ padding:11px 16px!important;box-shadow:0 2px 8px rgba(47,34,108,.06);
+ color:#292152!important;background:#fff!important;
+}
+.fs-ui-header-controls>.fs-ui-moved.sr-toolbar .sr-tab.on{
+ background:linear-gradient(125deg,#34246c,#241a58)!important;
+ border-color:#34246c!important;color:#fff!important;
+}
+.fs-ui-header-controls>.fs-ui-moved.stock12-panel{
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;
+ flex-wrap:wrap!important;gap:9px!important;width:100%;
+ border:0!important;border-radius:0!important;padding:0!important;
+ margin:0!important;background:transparent!important;box-shadow:none!important;
+}
