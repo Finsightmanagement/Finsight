@@ -137,3 +137,42 @@ body.fs-workspace-ready .app>.main>.page{min-width:0}
 
 /* Respect Stock Take mode switching when its New Stock Take bar is hidden. */
 .fs-ui-header-controls>.fs-ui-moved.stock12-panel[style*="display: none"]{display:none!important}
+
+/* Shared reporting filters: same lavender header as Dashboard.
+   Only visual rules; the real date inputs and export buttons are reused. */
+.fs-ui-header-controls>.fs-ui-moved.fs510-toolbar,
+.fs-ui-header-controls>.fs-ui-moved.report-controls{
+ display:flex!important;align-items:flex-end!important;justify-content:flex-start!important;
+ flex-wrap:wrap!important;gap:10px 12px!important;width:100%!important;
+ max-width:100%!important;min-width:0!important;
+ padding:0!important;margin:0!important;border:0!important;
+ box-shadow:none!important;background:transparent!important;
+}
+.fs-ui-header-controls>.fs-ui-moved.report-controls>.toolbar{
+ display:flex!important;align-items:flex-end!important;justify-content:flex-start!important;
+ gap:10px 12px!important;flex-wrap:wrap!important;width:100%!important;
+ margin:0!important;padding:0!important;border:0!important;background:transparent!important;
+}
+.fs-ui-header-controls .fs510-toolbar .field,
+.fs-ui-header-controls>.fs-ui-moved.fs510-toolbar .field,
+.fs-ui-header-controls>.fs-ui-moved.report-controls .field{
+ min-width:160px;max-width:240px;
+}
+.fs-ui-header-controls>.fs-ui-moved.fs510-toolbar .field label,
+.fs-ui-header-controls>.fs-ui-moved.report-controls .field label{
+ display:block;margin-bottom:6px;font-size:11px;font-weight:700;
+}
+.fs-ui-header-controls>.fs-ui-moved.fs510-toolbar input[type="date"],
+.fs-ui-header-controls>.fs-ui-moved.report-controls input[type="date"]{
+ border-radius:11px!important;background:rgba(255,255,255,.94)!important;
+}
+.fs-ui-header-controls>.fs-ui-moved.fs510-toolbar .btn,
+.fs-ui-header-controls>.fs-ui-moved.report-controls .btn{
+ border-radius:11px!important;white-space:nowrap;
+}
+@media(max-width:750px){
+ .fs-ui-header-controls>.fs-ui-moved.fs510-toolbar .field,
+ .fs-ui-header-controls>.fs-ui-moved.report-controls .field{
+  min-width:135px;max-width:none;flex:1;
+ }
+}
