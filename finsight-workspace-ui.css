@@ -134,3 +134,6 @@ body.fs-workspace-ready .app>.main>.page{min-width:0}
  border:0!important;border-radius:0!important;padding:0!important;
  margin:0!important;background:transparent!important;box-shadow:none!important;
 }
+
+/* Respect Stock Take mode switching when its New Stock Take bar is hidden. */
+.fs-ui-header-controls>.fs-ui-moved.stock12-panel[style*="display: none"]{display:none!important}
