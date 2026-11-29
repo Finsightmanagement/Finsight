@@ -1,0 +1,142 @@
+/* FinSight unified workspace layout.
+   Presentation only: original nav links, action controls and events are preserved. */
+(()=>{
+'use strict';
+if(window.__fsWorkspaceUI)return;
+window.__fsWorkspaceUI=true;
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const state={page:null,items:[],active:null,scheduled:false,signature:''};
+const navId='fs-top-navigation';
+const gateVisible=()=>{
+ const gate=$('#onlineAuthGate');
+ return Boolean(gate&&!gate.classList.contains('hidden')&&getComputedStyle(gate).display!=='none');
+};
+const authenticated=()=>!document.body.classList.contains('online-loading')&&!gateVisible();
+const sidebar=()=>$('.app > aside.sidebar');
+function navItems(){
+ const bar=sidebar();
+ if(!bar)return [];
+ return $$('.nav-item[data-page]',bar)
+   .filter(x=>!x.classList.contains('hidden')&&!x.closest('.hidden')&&!x.hasAttribute('hidden'))
+   .map(el=>({el,id:el.dataset.page,label:(el.querySelector('span')?.textContent||el.textContent||'').trim()}))
+   .filter(x=>x.id&&x.label);
+}
+function button(item){
+ const b=document.createElement('button');
+ b.type='button';b.className='fs-ui-nav-link';b.dataset.fsPage=item.id;b.textContent=item.label;
+ b.addEventListener('click',()=>{
+   if(item.el.isConnected)item.el.click();
+   $('.fs-ui-more-list')?.classList.remove('open');
+   setTimeout(highlight,20);
+ });
+ return b;
+}
+function highlight(){
+ $$('.fs-ui-nav-link').forEach(el=>{
+  const target=state.items.find(x=>x.id===el.dataset.fsPage)?.el;
+  const selected=Boolean(target?.classList.contains('active'));
+  el.classList.toggle('active',selected);
+  if(selected)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
+ });
+}
+function nav(){
+ const items=navItems();
+ if(!items.length)return;
+ const signature=items.map(x=>x.id+':'+x.label).join('|');
+ if(signature===state.signature&&$( '#'+navId )){state.items=items;highlight();return;}
+ $('#'+navId)?.remove();
+ state.signature=signature;state.items=items;
+ const bar=document.createElement('nav');
+ bar.id=navId;bar.setAttribute('aria-label','FinSight navigation');
+ const brand=document.createElement('span');brand.className='fs-ui-brand';
+ brand.textContent='FinSight';
+ const links=document.createElement('div');links.className='fs-ui-nav-links';
+ items.slice(0,6).forEach(item=>links.appendChild(button(item)));
+ bar.append(brand,links);
+ if(items.length>6){
+  const more=document.createElement('div');more.className='fs-ui-more';
+  const trigger=document.createElement('button');trigger.type='button';trigger.className='fs-ui-more-trigger';trigger.textContent='More ▾';
+  const list=document.createElement('div');list.className='fs-ui-more-list';
+  items.slice(6).forEach(item=>list.appendChild(button(item)));
+  trigger.addEventListener('click',()=>list.classList.toggle('open'));
+  more.append(trigger,list);bar.appendChild(more);
+ }
+ document.body.prepend(bar);
+ highlight();
+}
+const sectionCandidates=page=>{
+ const result=[];
+ const title=$(':scope > .section-title',page);
+ if(title)result.push(title);
+ const toolbar=$(':scope > .toolbar',page);
+ if(toolbar&&toolbar.querySelector('button,select,input'))result.push(toolbar);
+ for(const sel of [':scope > .report-tabs',':scope > .recon-tabs',':scope > .stock-tabs',':scope > .tabs']){
+   const node=$(sel,page);if(node&&!result.includes(node))result.push(node);
+ }
+ return result;
+};
+function restore(){
+ for(const record of state.active?.moved||[]){
+  const {el,parent,next}=record;
+  if(!parent.isConnected)continue;
+  if(next?.parentNode===parent)parent.insertBefore(el,next);
+  else parent.appendChild(el);
+  el.classList.remove('fs-ui-moved');
+ }
+ state.active?.holder?.remove();
+ state.active=null;state.page=null;
+}
+function arrange(){
+ const section=$('.app > .main > .page.active');
+ const header=$('.app > .main > .topbar');
+ if(!section||!header)return;
+ if(state.page!==section){restore();state.page=section;}
+ let holder=state.active?.holder;
+ if(!holder){
+  holder=document.createElement('div');holder.className='fs-ui-header-controls';
+  header.appendChild(holder);
+  state.active={holder,moved:[]};
+ }
+ for(const el of sectionCandidates(section)){
+  if(el.parentNode!==section)continue;
+  state.active.moved.push({el,parent:el.parentNode,next:el.nextSibling});
+  el.classList.add('fs-ui-moved');
+  holder.appendChild(el);
+ }
+ holder.hidden=holder.children.length===0;
+ document.body.dataset.fsActiveSection=section.id||'';
+}
+function reset(){
+ restore();$('#'+navId)?.remove();state.signature='';state.items=[];
+ document.body.classList.remove('fs-workspace-ready');delete document.body.dataset.fsActiveSection;
+}
+function update(){
+ state.scheduled=false;
+ if(!authenticated()||!sidebar()){if($('.app')&&$('#'+navId))reset();return;}
+ document.body.classList.add('fs-workspace-ready');
+ nav();arrange();highlight();
+}
+function schedule(){
+ if(state.scheduled)return;
+ state.scheduled=true;
+ requestAnimationFrame(update);
+}
+new MutationObserver(records=>{
+ let needs=false;
+ for(const r of records){
+  const el=r.target.nodeType===1?r.target:r.target.parentElement;
+  if(r.type==='attributes'){
+   if(el===document.body||el?.id==='onlineAuthGate'||el?.matches?.('.page,.nav-item[data-page]')){needs=true;break;}
+  }else if(r.type==='childList'){
+   if(el?.matches?.('.app > .main,.app > .main > .page,.app > .main > .topbar,.app > .sidebar')||
+     [...r.addedNodes].some(n=>n.nodeType===1&&n.matches?.('.page,.section-title,.toolbar,.report-tabs,.nav-item[data-page]'))){needs=true;break;}
+  }
+ }
+ if(needs)schedule();
+}).observe(document.documentElement,{childList:true,attributes:true,subtree:true,attributeFilter:['class','hidden']});
+document.addEventListener('click',e=>{if(!e.target.closest('.fs-ui-more'))$('.fs-ui-more-list')?.classList.remove('open')},true);
+document.addEventListener('DOMContentLoaded',schedule);
+document.addEventListener('finsight:cloud-state-loaded',schedule);
+schedule();
+})();
