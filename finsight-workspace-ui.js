@@ -145,7 +145,7 @@ new MutationObserver(records=>{
   if(r.type==='attributes'){
    if(el===document.body||el?.id==='onlineAuthGate'||el?.matches?.('.page,.nav-item[data-page]')){needs=true;break;}
   }else if(r.type==='childList'){
-   if(el?.matches?.('.app > .main,.app > .main > .page,.app > .main > .topbar,.app > .sidebar')||
+   if((el?.id==='stock12body'||el?.matches?.('.app > .main,.app > .main > .page,.app > .main > .topbar,.app > .sidebar'))||
      [...r.addedNodes].some(n=>n.nodeType===1&&n.matches?.('.page,.section-title,.toolbar,.report-tabs,.nav-item[data-page]'))){needs=true;break;}
   }
  }
