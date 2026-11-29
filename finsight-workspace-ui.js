@@ -74,6 +74,17 @@ const sectionCandidates=page=>{
  for(const sel of [':scope > .report-tabs',':scope > .sr-toolbar',':scope > .recon-tabs',':scope > .stock-tabs',':scope > .tabs']){
    const node=$(sel,page);if(node&&!result.includes(node))result.push(node);
  }
+ const reportControls=$(':scope > .report-controls',page);
+ if(reportControls&&!result.includes(reportControls))result.push(reportControls);
+ // Date-filter and export toolbars are part of the reporting chrome, not the
+ // data table. Move the ORIGINAL elements so existing listeners and input values persist.
+ // Only move a toolbar from a currently visible report panel.
+ for(const node of $$('.fs510-toolbar.fs510-no-print',page)){
+   if(node.closest('.modal,[role="dialog"],.modal-backdrop'))continue;
+   if(node.closest('[hidden],.hidden'))continue;
+   if(!node.getClientRects().length)continue;
+   if(!result.includes(node))result.push(node);
+ }
  if(page.id==='stock-take-clerk'){
   const stockToolbar=$('#stock12newbar',page);
   if(stockToolbar)result.push(stockToolbar);
@@ -102,6 +113,21 @@ function arrange(){
   header.appendChild(holder);
   state.active={holder,moved:[]};
  }
+ // Restore any filter whose original report panel is no longer active.
+ // This avoids showing filters for a different report after switching tabs.
+ for(const record of [...state.active.moved]){
+   const panel=record.panel;
+   const hidden=panel&&(panel.classList.contains('hidden')||
+     (panel.classList.contains('report-panel')&&!panel.classList.contains('active')));
+   if(hidden){
+     const {el,parent,next}=record;
+     if(parent.isConnected){
+       if(next?.parentNode===parent)parent.insertBefore(el,next);else parent.appendChild(el);
+     }
+     el.classList.remove('fs-ui-moved');
+     state.active.moved.splice(state.active.moved.indexOf(record),1);
+   }
+ }
  const candidates=sectionCandidates(section);
  // Stock Take recreates its toolbar when changing mode. Discard any former
  // detached toolbar before moving the newly rendered one.
@@ -114,9 +140,10 @@ function arrange(){
  }
  for(const el of candidates){
   if(!el.parentNode||el.parentNode===holder)continue;
-  if(el.parentNode!==section&&el.id!=='stock12newbar')continue;
+  if(el.parentNode!==section&&el.id!=='stock12newbar'&&!el.matches('.fs510-toolbar,.report-controls'))continue;
   if(state.active.moved.some(record=>record.el===el))continue;
-  state.active.moved.push({el,parent:el.parentNode,next:el.nextSibling});
+  state.active.moved.push({el,parent:el.parentNode,next:el.nextSibling,
+    panel:el.closest('.report-panel,.report-sheet,.report-card')});
   el.classList.add('fs-ui-moved');
   holder.appendChild(el);
  }
@@ -143,10 +170,10 @@ new MutationObserver(records=>{
  for(const r of records){
   const el=r.target.nodeType===1?r.target:r.target.parentElement;
   if(r.type==='attributes'){
-   if(el===document.body||el?.id==='onlineAuthGate'||el?.matches?.('.page,.nav-item[data-page]')){needs=true;break;}
+   if(el===document.body||el?.id==='onlineAuthGate'||el?.matches?.('.page,.nav-item[data-page],.report-panel,.report-tab')){needs=true;break;}
   }else if(r.type==='childList'){
    if((el?.id==='stock12body'||el?.matches?.('.app > .main,.app > .main > .page,.app > .main > .topbar,.app > .sidebar'))||
-     [...r.addedNodes].some(n=>n.nodeType===1&&n.matches?.('.page,.section-title,.toolbar,.report-tabs,.nav-item[data-page]'))){needs=true;break;}
+     [...r.addedNodes].some(n=>n.nodeType===1&&n.matches?.('.page,.section-title,.toolbar,.fs510-toolbar,.report-controls,.report-tabs,.nav-item[data-page]'))){needs=true;break;}
   }
  }
  if(needs)schedule();
