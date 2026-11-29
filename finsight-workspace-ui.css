@@ -1,0 +1,115 @@
+/* FinSight workspace visual system.
+   No changes to login styles, transaction forms or report calculations. */
+body:has(#onlineAuthGate.hidden):not(.online-loading) .app{
+ display:block!important;
+ min-height:100vh;
+ padding-top:70px;
+}
+body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.sidebar{display:none!important}
+body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main{
+ box-sizing:border-box;
+ width:100%!important;
+ max-width:none!important;
+ margin:0!important;
+ min-width:0!important;
+ padding:22px 26px 40px!important;
+ overflow:visible!important;
+}
+#fs-top-navigation{
+ position:fixed;top:0;left:0;right:0;z-index:1600;
+ display:flex;align-items:center;gap:20px;
+ height:70px;padding:0 26px;box-sizing:border-box;
+ border-bottom:1px solid #e8e1f7;background:rgba(255,255,255,.98);
+ box-shadow:0 4px 18px rgba(48,38,108,.08);
+ color:#262158;
+}
+#fs-top-navigation .fs-ui-brand{
+ display:flex;align-items:center;gap:10px;white-space:nowrap;
+ font-size:23px;font-weight:800;letter-spacing:-.035em;
+}
+#fs-top-navigation .fs-ui-brand:before{
+ content:"";width:22px;height:27px;display:block;border-radius:7px;
+ background:linear-gradient(140deg,#b19cf7,#5532bd);
+}
+#fs-top-navigation .fs-ui-nav-links{
+ display:flex;flex:1;min-width:0;align-items:center;gap:4px;
+ overflow-x:auto;scrollbar-width:thin;
+}
+#fs-top-navigation .fs-ui-nav-link,#fs-top-navigation .fs-ui-more-trigger{
+ appearance:none;font:600 13px Inter,Segoe UI,Arial,sans-serif;
+ color:#2d2757;background:transparent;border:0;border-radius:12px;
+ padding:11px 13px;white-space:nowrap;cursor:pointer;
+}
+#fs-top-navigation .fs-ui-nav-link.active{background:#ece6ff;color:#5838c6}
+#fs-top-navigation .fs-ui-nav-link:hover,#fs-top-navigation .fs-ui-nav-link:focus-visible,
+#fs-top-navigation .fs-ui-more-trigger:hover{background:#f1ecff;outline-color:#a894ee}
+#fs-top-navigation .fs-ui-more{position:relative;flex-shrink:0}
+#fs-top-navigation .fs-ui-more-trigger{background:#f6f3ff;border:1px solid #e5defa}
+#fs-top-navigation .fs-ui-more-list{
+ display:none;position:absolute;right:0;top:calc(100% + 8px);
+ width:min(300px,90vw);max-height:68vh;overflow:auto;padding:9px;
+ background:#fff;border:1px solid #e7dff9;border-radius:14px;
+ box-shadow:0 18px 38px rgba(37,28,91,.17);
+}
+#fs-top-navigation .fs-ui-more-list.open{display:grid;gap:2px}
+#fs-top-navigation .fs-ui-more-list .fs-ui-nav-link{text-align:left;white-space:normal;width:100%}
+body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main>.topbar{
+ box-sizing:border-box;
+ position:sticky!important;top:80px!important;z-index:100;
+ width:100%;margin:0 0 20px!important;min-height:96px;
+ padding:19px 24px!important;border:1px solid #dcd2f8!important;border-radius:19px!important;
+ background:linear-gradient(115deg,#faf9ff 0%,#f0edff 56%,#ede6ff 100%)!important;
+ box-shadow:0 8px 24px rgba(47,34,108,.1)!important;
+ isolation:isolate;
+ display:grid!important;grid-template-columns:minmax(0,1fr) auto;
+ gap:10px 16px;align-items:center;
+}
+body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main>.topbar:before{
+ content:"";pointer-events:none;z-index:-1;position:absolute;inset:0 0 0 auto;
+ width:45%;border-radius:0 19px 19px 50%;
+ background:linear-gradient(150deg,transparent 30%,rgba(171,144,244,.18));
+}
+body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main>.topbar .title{
+ min-width:0;grid-column:1;grid-row:1;
+}
+body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main>.topbar .title h2{
+ color:#25205a!important;font-weight:760!important;letter-spacing:-.025em!important;
+ font-size:27px!important;
+}
+body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main>.topbar>.fs-page-refresh-actions{
+ grid-column:2;grid-row:1;justify-self:end;
+}
+body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main>.topbar button{
+ border-radius:11px!important;
+}
+body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main>.topbar .fs-ui-header-controls{
+ grid-column:1/-1;grid-row:2;display:flex;align-items:end;justify-content:flex-start;
+ flex-wrap:wrap;gap:10px 12px;min-width:0;width:100%;
+ padding-top:12px;border-top:1px solid rgba(123,95,210,.15);
+}
+body:has(#onlineAuthGate.hidden):not(.online-loading) .fs-ui-header-controls[hidden]{display:none!important}
+.fs-ui-header-controls>.fs-ui-moved{display:flex!important;align-items:center;flex-wrap:wrap;gap:9px 12px;width:100%;margin:0!important;justify-content:flex-start!important}
+.fs-ui-header-controls>.fs-ui-moved.section-title{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.fs-ui-header-controls>.fs-ui-moved.section-title>div:first-child:not(:has(button,select,input)){display:none!important}
+.fs-ui-header-controls>.fs-ui-moved.section-title>h3{display:none!important}
+.fs-ui-header-controls>.fs-ui-moved.section-title .small-note{display:none!important}
+.fs-ui-header-controls>.fs-ui-moved.section-title>div{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.fs-ui-header-controls>.fs-ui-moved.toolbar .field{min-width:160px}
+.fs-ui-header-controls>.fs-ui-moved.toolbar .field label{display:block;margin-bottom:5px}
+.fs-ui-header-controls>.fs-ui-moved.toolbar .btn{white-space:nowrap}
+.fs-ui-header-controls>.fs-ui-moved.report-tabs{justify-content:flex-start!important}
+body.fs-workspace-ready .app>.main>.page{min-width:0}
+@media(max-width:750px){
+ #fs-top-navigation{gap:8px;padding:0 10px}
+ #fs-top-navigation .fs-ui-brand{font-size:16px}
+ #fs-top-navigation .fs-ui-nav-link{padding:9px 10px}
+ body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main{padding:13px 12px 30px!important}
+ body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main>.topbar{top:74px!important;padding:14px!important;min-height:76px}
+ body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main>.topbar .title h2{font-size:21px!important}
+ .fs-ui-header-controls>.fs-ui-moved.toolbar .field{min-width:135px;flex:1}
+}
+@media print{
+ #fs-top-navigation{display:none!important}
+ body:has(#onlineAuthGate.hidden):not(.online-loading) .app{padding-top:0!important}
+ body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main>.topbar{position:static!important;box-shadow:none!important}
+}
