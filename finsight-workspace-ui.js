@@ -102,6 +102,25 @@ function restore(){
  state.active?.holder?.remove();
  state.active=null;state.page=null;
 }
+function cleanRepeatedHeaderActions(holder){
+ // Several legacy Inventory enhancements contribute identical action buttons.
+ // Keep the first visible action, retain all underlying nodes/listeners untouched.
+ const seen=new Set();
+ const buttons=$$('button',holder).filter(b=>!b.closest('.modal,[role="dialog"]'));
+ for(const button of buttons){
+  button.classList.remove('fs-ui-repeated-action');
+  button.removeAttribute('data-fs-ui-duplicate');
+  const label=(button.textContent||'').replace(/\\s+/g,' ').trim().toLowerCase();
+  if(!label)continue;
+  // Do not deduplicate generic controls used by different report widgets.
+  if(!['purchase / recipe items','menu items & recipes','semi-finished goods','supplier price list','opening stock','closing stock'].includes(label))continue;
+  if(seen.has(label)){
+    button.classList.add('fs-ui-repeated-action');
+    button.setAttribute('data-fs-ui-duplicate','true');
+  }else seen.add(label);
+ }
+}
+
 function arrange(){
  const section=$('.app > .main > .page.active');
  const header=$('.app > .main > .topbar');
@@ -147,6 +166,7 @@ function arrange(){
   el.classList.add('fs-ui-moved');
   holder.appendChild(el);
  }
+ cleanRepeatedHeaderActions(holder);
  holder.hidden=holder.children.length===0;
  document.body.dataset.fsActiveSection=section.id||'';
 }
@@ -172,7 +192,7 @@ new MutationObserver(records=>{
   if(r.type==='attributes'){
    if(el===document.body||el?.id==='onlineAuthGate'||el?.matches?.('.page,.nav-item[data-page],.report-panel,.report-tab')){needs=true;break;}
   }else if(r.type==='childList'){
-   if((el?.id==='stock12body'||el?.matches?.('.app > .main,.app > .main > .page,.app > .main > .topbar,.app > .sidebar'))||
+   if((el?.id==='stock12body'||el?.classList?.contains('fs-ui-header-controls')||el?.matches?.('.app > .main,.app > .main > .page,.app > .main > .topbar,.app > .sidebar'))||
      [...r.addedNodes].some(n=>n.nodeType===1&&n.matches?.('.page,.section-title,.toolbar,.fs510-toolbar,.report-controls,.report-tabs,.nav-item[data-page]'))){needs=true;break;}
   }
  }
