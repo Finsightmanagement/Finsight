@@ -17,8 +17,8 @@ body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main{
 }
 #fs-top-navigation{
  position:fixed;top:0;left:0;right:0;z-index:1600;
- display:flex;align-items:center;gap:20px;
- height:70px;padding:0 26px;box-sizing:border-box;
+ display:flex;align-items:center;gap:14px;
+ height:70px;padding:0 94px 0 22px;box-sizing:border-box;
  border-bottom:1px solid #e8e1f7;background:rgba(255,255,255,.98);
  box-shadow:0 4px 18px rgba(48,38,108,.08);
  color:#262158;
@@ -31,19 +31,19 @@ body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main{
  display:block;width:36px;height:36px;object-fit:contain;flex-shrink:0;
 }
 #fs-top-navigation .fs-ui-nav-links{
- display:flex;flex:1;min-width:0;align-items:center;gap:4px;
+ display:flex;flex:1;min-width:0;align-items:center;gap:6px;
  overflow-x:auto;scrollbar-width:thin;
 }
 #fs-top-navigation .fs-ui-nav-link,#fs-top-navigation .fs-ui-more-trigger{
  appearance:none;font:600 13px Inter,Segoe UI,Arial,sans-serif;
- color:#2d2757;background:transparent;border:0;border-radius:12px;
+ color:#fff;background:#66519e;border:1px solid #66519e;border-radius:12px;
  padding:11px 13px;white-space:nowrap;cursor:pointer;
 }
-#fs-top-navigation .fs-ui-nav-link.active{background:#ece6ff;color:#5838c6}
+#fs-top-navigation .fs-ui-nav-link.active{background:#45317d;color:#fff;border-color:#45317d}
 #fs-top-navigation .fs-ui-nav-link:hover,#fs-top-navigation .fs-ui-nav-link:focus-visible,
-#fs-top-navigation .fs-ui-more-trigger:hover{background:#f1ecff;outline-color:#a894ee}
-#fs-top-navigation .fs-ui-more{position:relative;flex-shrink:0}
-#fs-top-navigation .fs-ui-more-trigger{background:#f6f3ff;border:1px solid #e5defa}
+#fs-top-navigation .fs-ui-more-trigger:hover{background:#56418e;color:#fff;outline-color:#a894ee}
+#fs-top-navigation .fs-ui-more{position:relative;flex-shrink:0;margin-right:3px}
+#fs-top-navigation .fs-ui-more-trigger{background:#59428f;border:1px solid #59428f}
 #fs-top-navigation .fs-ui-more-list{
  display:none;position:absolute;right:0;top:calc(100% + 8px);
  width:min(300px,90vw);max-height:68vh;overflow:auto;padding:9px;
@@ -51,7 +51,8 @@ body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main{
  box-shadow:0 18px 38px rgba(37,28,91,.17);
 }
 #fs-top-navigation .fs-ui-more-list.open{display:grid;gap:2px}
-#fs-top-navigation .fs-ui-more-list .fs-ui-nav-link{text-align:left;white-space:normal;width:100%}
+#fs-top-navigation .fs-ui-more-list .fs-ui-nav-link{text-align:left;white-space:normal;width:100%;background:transparent;color:#31245e;border-color:transparent}
+#fs-top-navigation .fs-ui-more-list .fs-ui-nav-link:hover,#fs-top-navigation .fs-ui-more-list .fs-ui-nav-link.active{background:#e9e0ff;color:#41297d}
 body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main>.topbar{
  box-sizing:border-box;
  position:sticky!important;top:80px!important;z-index:100;
@@ -99,7 +100,7 @@ body:has(#onlineAuthGate.hidden):not(.online-loading) .fs-ui-header-controls[hid
 .fs-ui-header-controls>.fs-ui-moved.report-tabs{justify-content:flex-start!important}
 body.fs-workspace-ready .app>.main>.page{min-width:0}
 @media(max-width:750px){
- #fs-top-navigation{gap:8px;padding:0 10px}
+ #fs-top-navigation{gap:8px;padding:0 74px 0 10px}
  #fs-top-navigation .fs-ui-brand{font-size:16px}
  #fs-top-navigation .fs-ui-nav-link{padding:9px 10px}
  body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main{padding:13px 12px 30px!important}
