@@ -3521,9 +3521,38 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
 
   function setupUsersRoles(access){
     const allowed=['owner','admin'].includes(String(access.role||'').toLowerCase());
+    window.finsightCanManageCompanyUsers=allowed;
     const nav=document.getElementById('usersNavItem'), sec=document.getElementById('usersNavSection'), invite=document.getElementById('inviteFinSightUserBtn');
     if(allowed){nav?.classList.remove('hidden');sec?.classList.remove('hidden');if(invite)invite.onclick=()=>openInviteUser('viewer');loadCompanyUsers();}
     else{nav?.classList.add('hidden');sec?.classList.add('hidden');}
+    function userMenuItem(el){
+      const page=el.dataset?.page||el.getAttribute?.('data-page')||'';
+      const label=(el.textContent||'').replace(/\s+/g,' ').trim();
+      return page==='users'||['Users','User Management','Company Users'].includes(label);
+    }
+    function applyUserMenuVisibility(){
+      document.querySelectorAll('.sidebar #usersNavItem,header [data-page="users"],nav [data-page="users"],[role="navigation"] [data-page="users"],header button,header a,nav button,nav a,[role="menuitem"]').forEach(el=>{
+        if(!userMenuItem(el))return;
+        if(!allowed)el.style.display='none';
+        else if(el.dataset.finsightHiddenForRole==='true'){el.style.removeProperty('display');delete el.dataset.finsightHiddenForRole;}
+        if(!allowed)el.dataset.finsightHiddenForRole='true';
+      });
+    }
+    if(!window.finsightCompanyUserMenuGuard){
+      window.finsightCompanyUserMenuGuard=true;
+      document.addEventListener('click',event=>{
+        if(window.finsightCanManageCompanyUsers!==false)return;
+        const target=event.target?.closest?.('#usersNavItem,[data-page="users"],header button,header a,nav button,nav a,[role="menuitem"]');
+        if(!target||!userMenuItem(target))return;
+        event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+      },true);
+      let scheduled=false;
+      new MutationObserver(()=>{
+        if(scheduled||window.finsightCanManageCompanyUsers!==false)return;
+        scheduled=true;requestAnimationFrame(()=>{scheduled=false;applyUserMenuVisibility()});
+      }).observe(document.body,{subtree:true,childList:true});
+    }
+    applyUserMenuVisibility();
   }
   // Load Sales and Supplier Bill records with company-scoped keyset pagination.
   // Avoid incomplete registers and balances when Supabase returns only one page.
