@@ -1,31 +1,29 @@
-# Administrator-controlled user provisioning (staged; not live)
+# FinSight Account Provisioning — corrected access policy
 
-## Product decision
-- Super Admin is the sole account creator.
-- Creating a company with an Owner Email provisions an Auth invitation, then creates the company and assigns the owner automatically.
-- Existing registered owners can be assigned without creating a duplicate identity.
-- Company users must no longer invite or register other users independently.
-- Unknown-email password reset must not create an account.
+## Intended permissions
+- **FinSight Super Admin** can create companies, provision a new company Owner using an email that has not registered before, and invite or assign users to any company.
+- **Company Owner** retains the existing FinSight Accounting functionality to invite users for their own company.
+- **Company Admin** retains the existing permission to invite non-Owner users for their own company. The existing server-side rule prevents a company Admin from assigning the Owner role.
+- The general public cannot self-register an account. Password recovery must not create an account.
 
-## Changes on this branch
-- `platform-admin.html`: Owner Email required and new provisioning endpoint invoked.
-- `supabase/functions/finsight-super-admin-provision/index.ts`: checks authenticated caller against `finsight_platform_admins`, then invites an unregistered owner and invokes existing `finsight_platform_company_admin` RPC to create and assign company ownership.
-- `supabase/functions/invite-finsight-user/index.ts`: staged server-side Super Admin-only invitation authorization; company owner/admin invitations are rejected.
-- `modules/extracted/015-finsight-password-recovery.js`: generic password-recovery message with contact-administrator guidance. Supabase intentionally does not reveal whether an email exists; no account is provisioned through reset.
+## Development branch status
+- `platform-admin.html`: staged company creation requires Owner Email and calls a new protected provisioning endpoint; staged user assignment calls a separate protected Super Admin endpoint.
+- `supabase/functions/finsight-super-admin-provision/index.ts`: staged endpoint lets an authenticated platform administrator invite a new Owner and create/assign the company using the existing RPC.
+- `supabase/functions/finsight-super-admin-invite-user/index.ts`: staged endpoint lets an authenticated platform administrator invite or assign a company user.
+- `supabase/functions/invite-finsight-user/index.ts`: **restored unchanged from the active original Edge Function** to preserve existing Company Owner/Admin invitations.
+- `modules/extracted/015-finsight-password-recovery.js`: staged generic password-recovery notice.
 
-## Not yet enforced in production
-**These source changes are development-branch only.** No Supabase functions have been deployed, existing data is unchanged, and `main` remains unchanged.
+## Not yet deployed
+This branch is not production. No change to Supabase Authentication settings, Edge Functions, or live `main` has been made.
 
-## Required release work
-1. Disable public email signups in Supabase Auth project settings (do not disable email/password login or password recovery). There is no connected project Auth-settings write action available here.
-2. Review all existing invite/createUser/signup endpoints and any POS invitations before declaring Super Admin the only source.
-3. Deploy the new provisioning Edge Function with JWT verification ON.
-4. Deploy the updated `invite-finsight-user` function preserving its prior invocation JWT behavior; the in-function permission gate is essential.
-5. Deploy updated `platform-admin.html` and recovery module only after the backend endpoints are live.
-6. Test owner invitation, account activation and password setup; existing-owner assignment; duplicate company; invalid email; unauthorized session and non-Super-Admin call; failed email invite; no duplication on retries; absent-email recovery; user/tenant isolation.
-7. Provide Super Admin an equivalent secure mechanism for provisioning non-owner employees; the existing `assign_member` flow currently assigns only registered users and is not yet redesigned.
-8. Decide how to deal with partially provisioned invitations if the company RPC fails (currently reports an error; no automatic deletion of the invited Auth user).
-9. Use a secure, rate-limited reset-email lookup if explicit "not registered" feedback is required. Avoid creating a public email-enumeration API without anti-abuse controls.
+## Release checklist
+1. Disable public self-signup through Supabase Auth configuration while preserving sign-in, Admin invitations, Company Owner/Admin invitations, and password recovery.
+2. Deploy new Super Admin provisioning endpoints (with JWT verification), then stage-test company creation/invites and existing-account assignment.
+3. Test existing Owner invitations and Admin non-Owner invitations end-to-end; confirm company isolation and roles remain correct.
+4. Test wrong-user/invalid-Owner-email, duplicate company, invalid session, duplicate invitations and partial failures.
+5. Ensure email invitation templates correctly deliver setup links and owner permissions.
+6. Deploy the matching UI only when backends and settings are verified.
+7. Do not remove the existing Owner/Admin account-management workflow.
 
-## Important
-This staged feature is a foundation, not the full completed exclusivity enforcement. Do not merge or deploy before all account creation paths have been audited and public signup is disabled.
+## UX note
+Password recovery should not publicly reveal whether a particular email is registered; a generic notice can direct users who have not received a reset link to their administrator.
