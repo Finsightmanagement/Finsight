@@ -153,15 +153,22 @@ function newCompany(){
  '<label>Company name</label><input name="name" maxlength="120" required placeholder="Company legal or trading name">',
  '<div class="fields"><div><label>Country</label><input name="country" value="Kenya" required></div>',
  '<div><label>Currency</label><input name="currency" value="KES" maxlength="3" required></div></div>',
- '<label>Owner email (optional)</label><input name="owner_email" type="email" autocomplete="off" placeholder="Existing registered FinSight user">',
- '<p class="tiny">If the owner is not registered, leave blank and assign their account after registration.</p>',
+ '<label>Owner email</label><input name="owner_email" type="email" autocomplete="off" required placeholder="Owner email address">',
+ '<p class="tiny">Super Admin provisions the owner account. New owners receive an email invitation to set their password.</p>',
  '<div class="checkrow"><label><input name="accounting_enabled" type="checkbox" checked>FinSight Accounting</label>',
  '<label><input name="pos_enabled" type="checkbox">FinSight POS</label></div>'
  ].join('');
- modal('Add Company',fields,'Create Company',d=>api('create',null,{
-  name:d.name,country:d.country,currency:d.currency,owner_email:d.owner_email||null,
-  accounting_enabled:d.accounting_enabled,pos_enabled:d.pos_enabled
- }));
+ modal('Add Company',fields,'Create Company',async d=>{
+  const {data:session}=await client.auth.getSession();
+  if(!session?.session?.access_token)throw Error('Super Admin session expired.');
+  const response=await fetch(SB_URL+'/functions/v1/finsight-super-admin-provision',{method:'POST',headers:{
+   'Content-Type':'application/json','apikey':SB_KEY,
+   'Authorization':'Bearer '+session.session.access_token
+  },body:JSON.stringify(d)});
+  const result=await response.json();
+  if(!response.ok||!result?.success)throw Error(result?.error||'Company provisioning failed.');
+  return result;
+ });
 }
 function editCompany(id){
  const c=companies.find(c=>c.id===id);if(!c)return;
