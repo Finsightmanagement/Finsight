@@ -31,19 +31,19 @@ body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main{
  display:block;width:36px;height:36px;object-fit:contain;flex-shrink:0;
 }
 #fs-top-navigation .fs-ui-nav-links{
- display:flex;flex:1;min-width:0;align-items:center;gap:6px;
+ display:flex;flex:1;min-width:0;align-items:center;justify-content:center;gap:6px;
  overflow-x:auto;scrollbar-width:thin;
 }
 #fs-top-navigation .fs-ui-nav-link,#fs-top-navigation .fs-ui-more-trigger{
  appearance:none;font:600 13px Inter,Segoe UI,Arial,sans-serif;
- color:#fff;background:#66519e;border:1px solid #66519e;border-radius:12px;
+ color:#3c316b;background:#f0edff;border:1px solid #e3dcfa;border-radius:12px;
  padding:11px 13px;white-space:nowrap;cursor:pointer;
 }
-#fs-top-navigation .fs-ui-nav-link.active{background:#45317d;color:#fff;border-color:#45317d}
+#fs-top-navigation .fs-ui-nav-link.active{background:#ded5fa;color:#34246c;border-color:#ccbcf2}
 #fs-top-navigation .fs-ui-nav-link:hover,#fs-top-navigation .fs-ui-nav-link:focus-visible,
-#fs-top-navigation .fs-ui-more-trigger:hover{background:#56418e;color:#fff;outline-color:#a894ee}
+#fs-top-navigation .fs-ui-more-trigger:hover{background:#e5ddfb;color:#34246c;outline-color:#a894ee}
 #fs-top-navigation .fs-ui-more{position:relative;flex-shrink:0;margin-right:3px}
-#fs-top-navigation .fs-ui-more-trigger{background:#59428f;border:1px solid #59428f}
+#fs-top-navigation .fs-ui-more-trigger{background:#f0edff;border:1px solid #e3dcfa}
 #fs-top-navigation .fs-ui-more-list{
  display:none;position:absolute;right:0;top:calc(100% + 8px);
  width:min(300px,90vw);max-height:68vh;overflow:auto;padding:9px;
