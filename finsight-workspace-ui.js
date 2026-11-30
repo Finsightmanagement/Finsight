@@ -50,7 +50,16 @@ function nav(){
  const bar=document.createElement('nav');
  bar.id=navId;bar.setAttribute('aria-label','FinSight navigation');
  const brand=document.createElement('span');brand.className='fs-ui-brand';
- brand.textContent='FinSight';
+ // Reuse the genuine FinSight logo from the existing application sidebar.
+ const originalLogo=sidebar()?.querySelector('.brand img.fs-brand-image');
+ if(originalLogo){
+  const logo=originalLogo.cloneNode(true);
+  logo.className='fs-ui-brand-logo';
+  logo.alt='FinSight logo';
+  brand.appendChild(logo);
+ }
+ const name=document.createElement('span');name.textContent='FinSight';
+ brand.appendChild(name);
  const links=document.createElement('div');links.className='fs-ui-nav-links';
  items.slice(0,6).forEach(item=>links.appendChild(button(item)));
  bar.append(brand,links);
