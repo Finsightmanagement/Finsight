@@ -1,0 +1,17 @@
+
+#usersNavItem.hidden{display:none!important}
+.user-role-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.user-role-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
+.user-role-card small{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:5px}
+.user-role-card b{font-size:18px}
+.users-table-wrap{overflow:auto}
+.users-table{min-width:820px}
+.users-table td{vertical-align:middle}
+.role-pill{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:9px;font-weight:800;text-transform:capitalize}
+.status-pill{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;font-size:9px;font-weight:800}
+.status-pill.active{background:#ecfdf5;color:#047857}
+.status-pill.inactive{background:#fef2f2;color:#b91c1c}
+.user-actions{display:flex;gap:6px;flex-wrap:wrap}
+.users-notice{padding:12px 14px;border:1px solid #dbeafe;background:#eff6ff;color:#1e40af;border-radius:12px;font-size:10px;line-height:1.5;margin-bottom:14px}
+@media(max-width:900px){.user-role-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.user-role-grid{grid-template-columns:1fr}}

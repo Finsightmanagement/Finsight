@@ -1,0 +1,10 @@
+
+.fs-brand-image{width:42px;height:42px;object-fit:contain;flex:0 0 42px;border-radius:9px;background:white}
+.fs-branded-report{align-items:center}
+.fs-report-company{display:flex;align-items:center;gap:12px;text-align:left}
+.fs-report-company img{width:44px;height:44px;object-fit:contain;background:white;border-radius:7px}
+.fs-report-company h3{margin:0 0 4px}
+.fs-company-name{font-size:12px;color:var(--text);font-weight:600}
+.fs-report-period{text-align:right;color:var(--muted);font-size:11px}
+.fs-report-period b{font-weight:600}
+@media print{.fs-report-company img{print-color-adjust:exact;-webkit-print-color-adjust:exact}}

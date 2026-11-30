@@ -1,0 +1,5 @@
+
+/* V18.5.7.1 — form explanation cleanup only */
+.modal #modalSub,
+.modal .modal-size-note,
+.modal .small-note:not([id]) { display:none !important; }

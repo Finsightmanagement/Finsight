@@ -1,0 +1,6 @@
+
+#reports .report-card table th:not(:first-child),#reports .report-card table td:not(:first-child),
+#accounting .pnl-statement th:not(:first-child),#accounting .pnl-statement td:not(:first-child),
+#accounting .cashflow-statement th:not(:first-child),#accounting .cashflow-statement td:not(:first-child),
+#accounting .balance-vertical th:not(:first-child),#accounting .balance-vertical td:not(:first-child){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#reports .report-card table th:first-child,#reports .report-card table td:first-child{text-align:left}

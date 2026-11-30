@@ -1,0 +1,5 @@
+
+.fs-stock-manager-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.fs-stock-manager-toolbar .input{min-width:240px;flex:1}
+.fs-stock-edit-grid{display:grid;grid-template-columns:1.5fr .8fr .8fr auto;gap:8px;align-items:end}
+@media(max-width:800px){.fs-stock-edit-grid{grid-template-columns:1fr}}

@@ -1,0 +1,8 @@
+
+#fsFloatTabs{position:fixed;bottom:18px;left:285px;z-index:9997;display:flex;gap:7px;flex-wrap:wrap;max-width:calc(100vw - 315px)}
+.fs-float-tab{border:1px solid #c7d2fe;background:white;border-radius:12px;padding:9px 12px;box-shadow:0 8px 26px rgba(15,23,42,.16);font-size:11px;cursor:pointer;color:#3730a3;font-weight:700}
+#minimizeModalBtn{margin-left:auto}
+.fs-payment-table input[type=number]{width:125px}.fs-payment-table{min-width:690px}
+@media(max-width:900px){#fsFloatTabs{left:14px;max-width:calc(100vw - 28px)}}
+.fs-pay-summary-sticky{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:15px;background:var(--card,#fff);border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:14px 18px;margin-bottom:16px;box-shadow:0 4px 12px rgba(15,23,42,.06)}
+.fs-pay-summary-sticky span{font-weight:700;font-size:12px}.fs-pay-summary-sticky strong{font-size:21px}

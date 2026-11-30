@@ -1,0 +1,8 @@
+
+#onlineAuthGate{position:fixed;inset:0;background:linear-gradient(135deg,#0f172a,#111827 55%,#1e1b4b);z-index:20000;display:grid;place-items:center;padding:24px}
+#onlineAuthGate.hidden{display:none!important}.online-login-card{width:min(430px,94vw);background:#fff;border-radius:22px;padding:28px;box-shadow:0 30px 90px rgba(0,0,0,.35)}
+.online-login-brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}.online-login-brand .logo{color:#fff;flex:0 0 42px}.online-login-brand h2{margin:0;font-size:21px}.online-login-brand p{margin:3px 0 0;color:#6b7280;font-size:11px}
+.online-login-card .field{margin-bottom:12px}.online-login-actions{display:flex;gap:9px;align-items:center;margin-top:16px}.online-login-actions .btn{flex:1}.online-error{font-size:11px;color:#b91c1c;min-height:16px;margin-top:10px}.online-note{font-size:10px;color:#6b7280;line-height:1.5;margin-top:14px}
+#onlineStatusBar{position:fixed;right:18px;top:14px;z-index:15000;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e7eaf0;border-radius:12px;padding:7px 9px;box-shadow:0 8px 26px rgba(15,23,42,.10);font-size:10px}
+#onlineStatusDot{width:8px;height:8px;border-radius:50%;background:#d97706}#onlineStatusDot.ok{background:#16a34a}#onlineStatusDot.bad{background:#dc2626}#onlineUser{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#475569}.online-signout{border:0;background:#f1f5f9;color:#334155;border-radius:8px;padding:5px 8px;cursor:pointer;font-size:9px;font-weight:700}
+body.online-loading .app{visibility:hidden}

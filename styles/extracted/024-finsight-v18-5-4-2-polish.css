@@ -1,0 +1,18 @@
+
+.fs-collapse-btn{white-space:nowrap}
+.fs-collapsed{display:none!important}
+#varianceItemFilter{min-width:190px}
+#varianceScopeFilter{min-width:180px}
+#varianceReportBody .summary-strip{margin-top:12px}
+.payment-prof-table td:last-child,.payment-prof-table th:last-child{text-align:right}
+.payment-prof-table .subtotal td{font-weight:800;border-top:2px solid var(--line)}
+.category-bar-chart{display:flex;flex-direction:column;gap:11px;padding:8px 2px}
+.category-bar-row{display:grid;grid-template-columns:minmax(105px,1.2fr) minmax(160px,3fr) minmax(90px,auto);gap:12px;align-items:center}
+.category-bar-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.category-bar-track{height:18px;background:#eef2f7;border-radius:999px;overflow:hidden}
+.category-bar-fill{height:100%;background:linear-gradient(90deg,#4f46e5,#06b6d4);border-radius:999px;min-width:2px}
+.category-bar-value{text-align:right;font-weight:800}
+.sales-chart-scroll{overflow-x:auto;overflow-y:hidden;padding-bottom:4px}
+.sales-chart-scroll svg{display:block;min-width:100%}
+.sales-chart-note{font-size:10px;color:var(--muted);margin-top:6px}
+@media(max-width:760px){.category-bar-row{grid-template-columns:100px minmax(120px,1fr) 82px}}

@@ -1,0 +1,26 @@
+
+body.fs-dark #banking .recon-status,
+body.fs-dark #banking .card,
+body.fs-dark #banking .table-card,
+body.fs-dark #banking #reconHistory,
+body.fs-dark #banking .panel{
+  background:var(--card)!important;
+  color:var(--text)!important;
+  border-color:var(--line)!important;
+}
+body.fs-dark #banking .recon-status span,
+body.fs-dark #banking .recon-status .big,
+body.fs-dark #banking #reconBook,
+body.fs-dark #banking #reconDifference{color:var(--text)!important}
+body.fs-dark #banking .recon-status .small-note,
+body.fs-dark #banking #reconMessage{color:var(--muted)!important}
+body.fs-dark #banking table,
+body.fs-dark #banking tbody,
+body.fs-dark #banking tr,
+body.fs-dark #banking td{background:transparent!important;color:var(--text)!important;border-color:var(--line)!important}
+body.fs-dark #banking thead th{background:#101622!important;color:#b9c2d0!important;border-color:var(--line)!important}
+body.fs-dark #banking tbody tr:hover{background:#191f2e!important}
+.general-journal-table td:nth-last-child(-n+2),.general-journal-table th:nth-last-child(-n+2){text-align:right;white-space:nowrap}
+.general-journal-table .journal-entry-start td{border-top:1px solid var(--line)}
+.general-journal-table .journal-total td{font-weight:900;border-top:2px solid var(--text)}
+body.fs-dark .general-journal-table .journal-total td{border-top-color:#e5e7eb}

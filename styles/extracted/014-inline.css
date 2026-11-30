@@ -1,0 +1,142 @@
+
+/* V12.10 — Petty Cash replenishment cards only */
+#petty .petty-replenishment-card,
+#pettyCash .petty-replenishment-card{
+  margin:16px 0 !important;
+  padding:0 !important;
+  overflow:hidden !important;
+  border-radius:16px !important;
+}
+
+#petty .petty-replenishment-summary,
+#pettyCash .petty-replenishment-summary{
+  display:grid !important;
+  grid-template-columns:minmax(260px,1.6fr) minmax(180px,.8fr) minmax(180px,.8fr) !important;
+  column-gap:34px !important;
+  row-gap:14px !important;
+  align-items:start !important;
+  width:100% !important;
+  box-sizing:border-box !important;
+  padding:18px 22px 16px !important;
+}
+
+#petty .petty-replenishment-main,
+#pettyCash .petty-replenishment-main,
+#petty .petty-replenishment-stat,
+#pettyCash .petty-replenishment-stat{
+  min-width:0 !important;
+  position:relative !important;
+}
+
+#petty .petty-replenishment-main b,
+#pettyCash .petty-replenishment-main b{
+  display:block !important;
+  margin:0 0 6px !important;
+  line-height:1.25 !important;
+  font-size:16px !important;
+}
+
+#petty .petty-replenishment-main .muted,
+#pettyCash .petty-replenishment-main .muted{
+  display:block !important;
+  margin:0 !important;
+  line-height:1.35 !important;
+  white-space:normal !important;
+}
+
+#petty .petty-replenishment-stat span,
+#pettyCash .petty-replenishment-stat span{
+  display:block !important;
+  margin:0 0 7px !important;
+  font-size:11px !important;
+  line-height:1.25 !important;
+  text-transform:uppercase !important;
+  letter-spacing:.45px !important;
+  white-space:normal !important;
+}
+
+#petty .petty-replenishment-stat b,
+#pettyCash .petty-replenishment-stat b{
+  display:block !important;
+  margin:0 !important;
+  font-size:15px !important;
+  line-height:1.3 !important;
+  white-space:nowrap !important;
+}
+
+#petty .petty-replenishment-table,
+#pettyCash .petty-replenishment-table{
+  width:100% !important;
+  overflow-x:auto !important;
+  border-top:1px solid rgba(15,23,42,.10) !important;
+  padding:0 !important;
+  margin:0 !important;
+}
+
+#petty .petty-replenishment-table table,
+#pettyCash .petty-replenishment-table table{
+  width:100% !important;
+  table-layout:fixed !important;
+  border-collapse:collapse !important;
+  margin:0 !important;
+}
+
+#petty .petty-replenishment-table th,
+#pettyCash .petty-replenishment-table th{
+  padding:12px 14px !important;
+  line-height:1.25 !important;
+  vertical-align:middle !important;
+}
+
+#petty .petty-replenishment-table td,
+#pettyCash .petty-replenishment-table td{
+  padding:13px 14px !important;
+  line-height:1.35 !important;
+  vertical-align:middle !important;
+}
+
+#petty .petty-replenishment-table th:nth-child(1),
+#petty .petty-replenishment-table td:nth-child(1),
+#pettyCash .petty-replenishment-table th:nth-child(1),
+#pettyCash .petty-replenishment-table td:nth-child(1){
+  width:18% !important;
+}
+
+#petty .petty-replenishment-table th:nth-child(2),
+#petty .petty-replenishment-table td:nth-child(2),
+#pettyCash .petty-replenishment-table th:nth-child(2),
+#pettyCash .petty-replenishment-table td:nth-child(2){
+  width:50% !important;
+}
+
+#petty .petty-replenishment-table th:nth-child(3),
+#petty .petty-replenishment-table td:nth-child(3),
+#pettyCash .petty-replenishment-table th:nth-child(3),
+#pettyCash .petty-replenishment-table td:nth-child(3){
+  width:32% !important;
+  text-align:right !important;
+  padding-right:18px !important;
+}
+
+@media(max-width:900px){
+  #petty .petty-replenishment-summary,
+  #pettyCash .petty-replenishment-summary{
+    grid-template-columns:1fr 1fr !important;
+  }
+  #petty .petty-replenishment-main,
+  #pettyCash .petty-replenishment-main{
+    grid-column:1 / -1 !important;
+  }
+}
+
+@media(max-width:620px){
+  #petty .petty-replenishment-summary,
+  #pettyCash .petty-replenishment-summary{
+    grid-template-columns:1fr !important;
+    row-gap:14px !important;
+  }
+  #petty .petty-replenishment-main,
+  #pettyCash .petty-replenishment-main{
+    grid-column:auto !important;
+  }
+}

@@ -1,0 +1,63 @@
+
+/* V18.5.7.2 — dark-mode completion and form confirmation UX. UI only. */
+/* Remove the remaining duplicate Petty Cash page heading. */
+#petty > .section-title:first-child > div:first-child > h3{display:none!important}
+
+/* Legacy surfaces that used fixed white backgrounds now follow the active theme. */
+body.fs-dark .report-card,
+body.fs-dark .user-role-card,
+body.fs-dark .petty-lot,
+body.fs-dark .petty-balance-flow .flow-box,
+body.fs-dark .petty-expense-register,
+body.fs-dark .cogs-status-card,
+body.fs-dark .recipe-item,
+body.fs-dark .payment-total-card,
+body.fs-dark .live-fin-note,
+body.fs-dark .production-note,
+body.fs-dark .csv-result,
+body.fs-dark .report-tab,
+body.fs-dark .comment-input,
+body.fs-dark .kpi,
+body.fs-dark .stat,
+body.fs-dark .metric,
+body.fs-dark .report-wrap,
+body.fs-dark .report-container{
+ background:var(--card)!important;color:var(--text)!important;border-color:var(--line)!important
+}
+body.fs-dark .petty-lot-head,
+body.fs-dark .petty-expense-register-head,
+body.fs-dark .petty-balance-flow .flow-box.total,
+body.fs-dark .payment-total-card.total,
+body.fs-dark .pnl-detail .section-row td,
+body.fs-dark .live-fin-table .section-row td,
+body.fs-dark .grouped-head th,
+body.fs-dark .sub-head th,
+body.fs-dark .payment-v1855 th{
+ background:#101622!important;color:#cbd5e1!important;border-color:var(--line)!important
+}
+body.fs-dark .report-tab.active{background:#302d52!important;color:#ddd6fe!important;border-color:#4c4778!important}
+body.fs-dark .report-sheet,body.fs-dark .report-card{box-shadow:0 12px 34px rgba(0,0,0,.2)!important}
+body.fs-dark .report-sheet *,body.fs-dark .report-card *{border-color:var(--line)}
+body.fs-dark .report-sheet h1,body.fs-dark .report-sheet h2,body.fs-dark .report-sheet h3,
+body.fs-dark .report-card h1,body.fs-dark .report-card h2,body.fs-dark .report-card h3{color:var(--text)!important}
+body.fs-dark .report-sheet td,body.fs-dark .report-card td{color:#e5e7eb}
+body.fs-dark .report-sheet .muted,body.fs-dark .report-card .muted{color:var(--muted)!important}
+body.fs-dark .live-fin-note{background:#17233a!important;color:#bfdbfe!important;border-color:#29446e!important}
+body.fs-dark .production-note{background:#352a13!important;color:#fde68a!important;border-color:#5f4a1d!important}
+body.fs-dark .csv-result.warn{background:#3a2a16!important;color:#fdba74!important;border-color:#6b4423!important}
+body.fs-dark .recipe-item.active{background:#24213d!important;border-color:#6258c9!important}
+body.fs-dark #dashboardTo[readonly]{background:#101622!important;color:#98a2b3!important}
+body.fs-dark .pie:after{background:var(--card)!important}
+body.fs-dark .recon-box .small-note,body.fs-dark .summary-box .small-note{color:var(--muted)!important}
+
+/* Confirmation dialog sits above the existing application modal. */
+.fs-confirm-backdrop{position:fixed;inset:0;z-index:40000;background:rgba(2,6,23,.55);display:none;align-items:center;justify-content:center;padding:20px}
+.fs-confirm-backdrop.show{display:flex}
+.fs-confirm-card{width:min(430px,94vw);background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:18px;padding:20px;box-shadow:0 28px 80px rgba(15,23,42,.30)}
+.fs-confirm-title{font-size:17px;font-weight:850;margin:0 0 7px}
+.fs-confirm-message{font-size:11px;line-height:1.55;color:#667085;margin:0}
+.fs-confirm-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.fs-confirm-actions button{min-width:92px}
+body.fs-dark .fs-confirm-backdrop{background:rgba(2,6,23,.76)}
+body.fs-dark .fs-confirm-card{background:#151b28;color:#e7eaf0;border-color:#2a3343}
+body.fs-dark .fs-confirm-message{color:#98a2b3}

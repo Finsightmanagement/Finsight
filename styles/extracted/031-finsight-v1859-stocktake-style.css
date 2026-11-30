@@ -1,0 +1,3 @@
+
+.stocktake-actions{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+@media print{.stocktake-print{font-family:Arial,sans-serif;color:#111}.stocktake-print table{width:100%;border-collapse:collapse}.stocktake-print th,.stocktake-print td{border:1px solid #555;padding:8px}.stocktake-print th{background:#eee}.stocktake-print h1,.stocktake-print h2{text-align:center;margin:4px}}

@@ -1,0 +1,7 @@
+
+#fsMenuGrid{display:grid;grid-template-columns:minmax(270px,.8fr) minmax(430px,1.2fr);gap:16px}
+#fsMenuList{display:grid;gap:8px;max-height:58vh;overflow:auto}
+.fs-menu-card{padding:11px;border:1px solid var(--line);border-radius:11px;cursor:pointer;background:var(--card)}
+.fs-menu-card.active,.fs-menu-card:hover{border-color:#a5b4fc}
+.fs-menu-card small{display:block;color:var(--muted);margin-top:4px}
+@media(max-width:900px){#fsMenuGrid{grid-template-columns:1fr}}

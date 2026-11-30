@@ -1,0 +1,31 @@
+
+.grouped-head th{text-align:center;background:#eef2ff;color:#3730a3;border-bottom:1px solid #dbe3ff}.sub-head th{text-align:center;background:#f8fafc}.comment-input{width:220px;min-width:220px;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:10px}.bank-tx-table{min-width:860px}.bank-tx-positive{color:#15803d;font-weight:700}.bank-tx-negative{color:#b91c1c;font-weight:700}.recon-print{display:none}.pnl-detail td:first-child{padding-left:18px}.pnl-detail .section-row td{background:#f8fafc;font-weight:800;text-transform:uppercase;letter-spacing:.4px}.pnl-detail .subtotal td{font-weight:800;border-top:1px solid #dfe4ec}.pnl-detail .grand td{font-weight:900;border-top:2px solid #111827;font-size:12px}.line-type{min-width:125px}.purchase-item-select{min-width:170px}.vat-select{min-width:100px}
+@media print{body.print-recon .app{display:none!important}body.print-recon .recon-print{display:block!important}body.print-recon{background:#fff}.recon-print{padding:28px;font-family:Inter,Segoe UI,Arial,sans-serif;color:#111827}.recon-print h1{font-size:24px;margin:0}.recon-print .meta{font-size:11px;color:#6b7280;margin-top:6px}.recon-print table{width:100%;border-collapse:collapse;margin-top:18px;font-size:10px}.recon-print th,.recon-print td{padding:8px;border-bottom:1px solid #e5e7eb;text-align:left}}
+
+/* V7 requested polish only */
+.modal{
+  resize:both;
+  overflow:auto;
+  min-width:420px;
+  min-height:260px;
+  max-width:96vw;
+  max-height:92vh;
+}
+.modal-drag-handle{
+  cursor:move;
+  user-select:none;
+  touch-action:none;
+}
+.modal-size-note{
+  font-size:9px;
+  color:var(--muted);
+  margin-top:7px;
+}
+.audit-reason{font-size:9px;color:var(--muted)}
+.statement-wrap{overflow:auto}
+.statement-table{min-width:760px}
+.percent-cell{font-weight:700;color:#475569}
+.report-balance-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.report-balance-grid h4{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+@media(max-width:800px){.report-balance-grid{grid-template-columns:1fr}}
+

@@ -1,0 +1,6 @@
+
+.fs-page-refresh-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.fs-page-refresh{white-space:nowrap;font-weight:600}
+.fs-page-refresh:disabled{opacity:.65;cursor:wait}
+@media(max-width:650px){.fs-page-refresh-actions{gap:6px}.fs-page-refresh{padding:9px 12px}}
+@media print{.fs-page-refresh{display:none!important}}

@@ -1,0 +1,8 @@
+
+.csv-progress-wrap{margin-top:14px}
+.csv-progress-track{height:9px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+.csv-progress-bar{height:100%;width:0%;background:linear-gradient(90deg,#4f46e5,#06b6d4);transition:width .2s}
+.csv-progress-text{margin-top:7px;font-size:10px;color:var(--muted)}
+.csv-result{margin-top:12px;padding:11px 13px;border-radius:11px;font-size:11px;line-height:1.5}
+.csv-result.ok{background:#ecfdf5;color:#166534;border:1px solid #bbf7d0}
+.csv-result.warn{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa}

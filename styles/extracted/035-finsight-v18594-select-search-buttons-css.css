@@ -1,0 +1,4 @@
+
+.fs-select-search-btn{margin-left:6px;min-width:36px;padding:7px 9px}
+.fs-select-search-wrap{display:flex;align-items:center;width:100%}
+.fs-select-search-wrap>select{flex:1;min-width:0}

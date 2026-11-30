@@ -1,0 +1,39 @@
+
+/* V12.1 — ONLY Petty Cash report table cleanup */
+#petty .petty-report-v12,
+#pettyCash .petty-report-v12{
+  overflow-x:auto !important;
+}
+#petty .petty-report-v12 table,
+#pettyCash .petty-report-v12 table{
+  width:100% !important;
+  min-width:680px !important;
+  table-layout:fixed !important;
+  border-collapse:collapse !important;
+}
+#petty .petty-report-v12 th,
+#petty .petty-report-v12 td,
+#pettyCash .petty-report-v12 th,
+#pettyCash .petty-report-v12 td{
+  white-space:normal !important;
+  overflow-wrap:anywhere !important;
+  word-break:normal !important;
+  vertical-align:top !important;
+  line-height:1.35 !important;
+  padding:9px 10px !important;
+}
+#petty .petty-report-v12 th:nth-child(1),
+#petty .petty-report-v12 td:nth-child(1),
+#pettyCash .petty-report-v12 th:nth-child(1),
+#pettyCash .petty-report-v12 td:nth-child(1){width:18% !important;}
+#petty .petty-report-v12 th:nth-child(2),
+#petty .petty-report-v12 td:nth-child(2),
+#pettyCash .petty-report-v12 th:nth-child(2),
+#pettyCash .petty-report-v12 td:nth-child(2){width:52% !important;}
+#petty .petty-report-v12 th:nth-child(3),
+#petty .petty-report-v12 td:nth-child(3),
+#pettyCash .petty-report-v12 th:nth-child(3),
+#pettyCash .petty-report-v12 td:nth-child(3){
+  width:30% !important;
+  text-align:right !important;
+}

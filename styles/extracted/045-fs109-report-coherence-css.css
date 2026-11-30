@@ -1,0 +1,17 @@
+
+#reportCogs .cogs-report-table{border-collapse:separate;border-spacing:0;min-width:1160px;width:100%}
+#reportCogs .fs109-cogs-groups th{background:#243248;color:#fff;text-align:center;font-weight:750;border-bottom:1px solid #9fb4d0}
+#reportCogs .fs109-cogs-groups th:nth-child(2){background:#164f63}
+#reportCogs .fs109-cogs-groups th:nth-child(3){background:#6f511e}
+#reportCogs .fs109-cogs-groups th:nth-child(4){background:#444b65}
+#reportCogs .fs109-cogs-groups th:nth-child(5){background:#176452}
+#reportCogs .fs109-cogs-groups th:nth-child(6){background:#493b82}
+#reportCogs .fs109-cogs-fields th{font-weight:700;background:#f1f5f9;text-align:right;white-space:nowrap}
+#reportCogs .cogs-report-table tbody tr:nth-child(even){background:#fafbfd}
+#reportCogs .cogs-report-table th:nth-child(2),#reportCogs .cogs-report-table td:nth-child(2),
+#reportCogs .cogs-report-table td:nth-child(5),#reportCogs .cogs-report-table td:nth-child(7),
+#reportCogs .cogs-report-table td:nth-child(10){border-left:2px solid #c3cfdc}
+#reportCogs .cogs-report-table td:nth-child(4),#reportCogs .cogs-report-table td:nth-child(6),
+#reportCogs .cogs-report-table td:nth-child(9),#reportCogs .cogs-report-table td:nth-child(11){font-weight:650;background:rgba(221,232,244,.18)}
+#reportCogs .cogs-report-table tfoot th{border-top:2px solid #64748b;background:#eef2f8}
+#reportPl .live-fin-table .section-heading td{font-weight:800;background:#f1f5f9}

@@ -1,0 +1,12 @@
+
+#fsBankImport26 .fs-bank-fields{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+#fsBankImport26 .fs-bank-fields label{display:flex;flex-direction:column;gap:5px;min-width:220px;font-weight:600}
+#fsBankImport26 select,#fsBankImport26 input{padding:9px;border:1px solid #d8ddeb;border-radius:8px;background:white;max-width:100%}
+#fsBankImport26 .fs-bank-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+#fsBankImport26 .fs-bank-grid label{display:flex;flex-direction:column;gap:5px}
+#fsBankImport26 .fs-bank-table{max-height:420px;overflow:auto;border:1px solid #e1e5ef;border-radius:10px}
+#fsBankImport26 table{width:100%;border-collapse:collapse;font-size:12px}
+#fsBankImport26 th,#fsBankImport26 td{padding:8px;border-bottom:1px solid #e1e5ef;text-align:left;white-space:nowrap}
+#fsBankImport26 td input,#fsBankImport26 td select{width:160px;min-width:120px}
+#fsBankImport26 th{position:sticky;top:0;background:#f5f6fa}
+#fsBankImport26 .fs-bank-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}

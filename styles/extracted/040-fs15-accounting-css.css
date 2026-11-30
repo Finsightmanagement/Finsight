@@ -1,0 +1,11 @@
+
+#fs15-accounting .fs15-panel{background:#fff;border:1px solid #e7eaf0;border-radius:14px;padding:18px;margin:14px 0}
+#fs15-accounting .fs15-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
+#fs15-accounting label{font-size:11px;display:block;color:#525c70;margin-bottom:5px}
+#fs15-accounting input,#fs15-accounting select,#fs15-accounting textarea{padding:9px;border:1px solid #dbe0eb;border-radius:7px;max-width:100%;width:100%;font:inherit}
+#fs15-accounting th,#fs15-accounting td{padding:9px;white-space:nowrap}
+#fs15-accounting .fs15-number{text-align:right;min-width:120px}
+#fs15-accounting .fs15-message{white-space:pre-line;margin-top:12px;font-weight:600;font-size:12px}
+#fs15-accounting .fs15-table{overflow-x:auto}
+#fs15-accounting .fs15-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+#fs15-accounting .fs15-muted{font-size:12px;color:#687386}

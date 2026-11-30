@@ -1,0 +1,9 @@
+
+.fs510-toolbar{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:10px 0 14px}
+.fs510-toolbar .field{min-width:145px;margin:0}.fs510-toolbar .btn{white-space:nowrap}
+.fs510-summary{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:10px;margin:10px 0 14px}
+.fs510-summary>div{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card)}
+.fs510-summary span{display:block;color:var(--muted);font-size:11px}.fs510-summary b{display:block;margin-top:3px}
+.fs510-actions{display:flex;gap:5px;flex-wrap:wrap}
+@media(max-width:760px){.fs510-summary{grid-template-columns:1fr 1fr}}
+@media print{.fs510-no-print{display:none!important}}

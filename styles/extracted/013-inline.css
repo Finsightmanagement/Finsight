@@ -1,0 +1,76 @@
+
+/* V12.2 — ONLY Petty Cash table fit + P&L percentage visibility */
+
+/* Apply directly to the Petty Cash page so rerendering cannot remove the fix */
+#petty table,
+#pettyCash table{
+  width:100% !important;
+  min-width:0 !important;
+  max-width:100% !important;
+  table-layout:fixed !important;
+  border-collapse:collapse !important;
+}
+#petty table th,
+#petty table td,
+#pettyCash table th,
+#pettyCash table td{
+  min-width:0 !important;
+  max-width:none !important;
+  white-space:normal !important;
+  overflow:visible !important;
+  overflow-wrap:anywhere !important;
+  word-break:break-word !important;
+  line-height:1.3 !important;
+  padding:8px 9px !important;
+  vertical-align:top !important;
+}
+#petty table th:nth-child(1),
+#petty table td:nth-child(1),
+#pettyCash table th:nth-child(1),
+#pettyCash table td:nth-child(1){
+  width:18% !important;
+}
+#petty table th:nth-child(2),
+#petty table td:nth-child(2),
+#pettyCash table th:nth-child(2),
+#pettyCash table td:nth-child(2){
+  width:52% !important;
+}
+#petty table th:nth-child(3),
+#petty table td:nth-child(3),
+#pettyCash table th:nth-child(3),
+#pettyCash table td:nth-child(3){
+  width:30% !important;
+  text-align:right !important;
+}
+#petty .card,
+#pettyCash .card{
+  max-width:100% !important;
+  min-width:0 !important;
+}
+#petty .petty-lot-body,
+#pettyCash .petty-lot-body,
+#petty [style*="overflow:auto"],
+#pettyCash [style*="overflow:auto"]{
+  overflow-x:hidden !important;
+  max-width:100% !important;
+}
+
+/* Force the P&L Percentage column to remain visible */
+#plBox .pnl-statement,
+#reportPl .pnl-statement{
+  width:100% !important;
+  table-layout:auto !important;
+}
+#plBox .pnl-statement th:nth-child(3),
+#plBox .pnl-statement td:nth-child(3),
+#reportPl .pnl-statement th:nth-child(3),
+#reportPl .pnl-statement td:nth-child(3){
+  display:table-cell !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  width:125px !important;
+  min-width:125px !important;
+  text-align:right !important;
+  white-space:nowrap !important;
+}

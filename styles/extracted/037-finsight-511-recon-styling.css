@@ -1,0 +1,36 @@
+/* V18.5.11 — strict Sales Reconciliation styling; no changes to financial calculations */
+#sales-recon-workspace{max-width:1250px;margin:0 auto}
+#sales-recon-workspace .sr-toolbar{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:18px}
+#sales-recon-workspace .sr-tab,#sales-recon-workspace .sr-btn{border:1px solid #cbd5e1;background:#fff;color:#334155;border-radius:9px;padding:10px 15px;cursor:pointer;font-weight:650;font-size:12px}
+#sales-recon-workspace .sr-tab.on{background:#172554;color:white;border-color:#172554}
+#sales-recon-workspace .sr-btn.primary{background:#4f46e5;border-color:#4f46e5;color:white}
+#sales-recon-workspace .sr-btn.success{background:#059669;color:white;border-color:#059669}
+#sales-recon-workspace .sr-btn.remove{font-size:19px;padding:7px 11px}
+#sales-recon-workspace .sr-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,.75fr);gap:16px}
+#sales-recon-workspace .sr-card{border:1px solid #e2e8f0;background:var(--card,#fff);border-radius:15px;padding:20px;margin-bottom:15px;box-shadow:0 5px 22px rgba(15,23,42,.035)}
+#sales-recon-workspace .sr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+#sales-recon-workspace h3{font-size:15px;margin:0 0 13px}#sales-recon-workspace .sr-head h3{margin:0}
+#sales-recon-workspace .sr-row{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:8px 0}
+#sales-recon-workspace .sr-field{flex:1;min-width:150px;margin:7px 0}
+#sales-recon-workspace .sr-field.grow{flex:2}
+#sales-recon-workspace label{display:block;font-size:11px;font-weight:750;margin-bottom:7px}
+#sales-recon-workspace input,#sales-recon-workspace textarea,#sales-recon-workspace select{width:100%;box-sizing:border-box;background:var(--card,#fff);color:var(--text,#172033);border:1px solid #cbd5e1;border-radius:9px;padding:10px 11px;font:inherit;font-size:12px}
+#sales-recon-workspace .sr-stat{display:flex;justify-content:space-between;gap:15px;padding:10px 0;font-size:12px}
+#sales-recon-workspace .sr-stat strong{font-size:16px}
+#sales-recon-workspace .sr-status{display:inline-block;padding:6px 10px;border-radius:99px;background:#e0e7ff;color:#3730a3;font-size:10px;font-weight:750}
+#sales-recon-workspace .sr-actions{display:flex;gap:10px;flex-wrap:wrap}
+#sales-recon-workspace .sr-table-wrap{overflow-x:auto;border:1px solid #e2e8f0;border-radius:11px;margin-top:14px}
+#sales-recon-workspace .sr-table{width:100%;border-collapse:collapse;min-width:770px}
+#sales-recon-workspace .sr-table th{background:#f1f5f9;color:#334155;padding:13px 15px;white-space:nowrap;font-size:11px}
+#sales-recon-workspace .sr-table td{padding:13px 15px;border-top:1px solid #e2e8f0;font-size:12px}
+#sales-recon-workspace .sr-table tr:hover td{background:#f8fafc}
+#sales-recon-workspace .sr-alert{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;padding:12px;border-radius:10px;margin-top:12px}
+#sales-recon-workspace .sr-ok{color:#047857;font-size:12px;margin-top:12px}
+#sales-recon-workspace .sr-identify{max-width:450px;margin:40px auto}
+body.sr-clerk-session .sidebar .nav-item:not([data-page="sales-recon-workspace"]),body.sr-clerk-session .sidebar .nav-section{display:none!important}
+/* Petty Cash table readability only; no change to transaction rendering or totals */
+#petty .petty-lot-body,#petty #pettyBatchReport{overflow-x:auto}
+#petty .petty-lot-body table{min-width:760px;width:100%;table-layout:auto}
+#petty .petty-lot-body th,#petty .petty-lot-body td{white-space:normal;overflow-wrap:break-word;vertical-align:top;line-height:1.45;min-width:95px}
+#petty .petty-lot-head{grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;overflow-wrap:anywhere}
+@media(max-width:900px){#sales-recon-workspace .sr-layout{grid-template-columns:1fr}#petty .petty-lot-head{grid-template-columns:repeat(2,minmax(0,1fr))}}

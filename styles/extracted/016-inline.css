@@ -1,0 +1,17 @@
+
+/* V12.20.13 - Dashboard + Petty Cash PDF export only */
+.dashboard-print-title{display:none}
+@media print{
+  body.print-dashboard{background:#fff!important}
+  body.print-dashboard .sidebar,body.print-dashboard .topbar,body.print-dashboard .toast,body.print-dashboard .modal-backdrop{display:none!important}
+  body.print-dashboard .page{display:none!important}
+  body.print-dashboard #dashboard{display:block!important;padding:0!important}
+  body.print-dashboard .main{margin:0!important;padding:16px!important}
+  body.print-dashboard .app{display:block!important}
+  body.print-dashboard #dashboard .card{box-shadow:none!important;break-inside:avoid;page-break-inside:avoid}
+  body.print-dashboard .dashboard-grid{break-inside:avoid;page-break-inside:avoid}
+  body.print-dashboard .dashboard-print-title{display:block!important;margin:0 0 16px;padding-bottom:10px;border-bottom:2px solid #111827}
+  body.print-dashboard .dashboard-print-title h1{margin:0;font-size:24px}
+  body.print-dashboard .dashboard-print-title div{margin-top:5px;font-size:11px;color:#6b7280}
+  body.print-petty #petty{display:block!important}
+}

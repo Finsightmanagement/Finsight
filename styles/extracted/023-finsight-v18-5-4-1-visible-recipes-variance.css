@@ -1,0 +1,11 @@
+
+#recipeVarianceExtension{margin-top:18px}
+#recipeVarianceExtension .variance-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+#recipeVarianceExtension .variance-filters{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+#recipeVarianceExtension .variance-filters .field{min-width:150px}
+.payment-total-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.payment-total-card{border:1px solid var(--line);border-radius:12px;padding:13px 14px;background:#fff}
+.payment-total-card span{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.45px}
+.payment-total-card b{display:block;font-size:18px;margin-top:5px}
+.payment-total-card.total{background:#f8fafc}
+@media(max-width:800px){#recipeVarianceExtension .variance-filters{width:100%}}
