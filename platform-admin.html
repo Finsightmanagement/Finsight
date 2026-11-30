@@ -182,13 +182,23 @@ function editCompany(id){
 function addMember(id){
  const c=companies.find(c=>c.id===id);if(!c)return;
  const fields=[
- '<label>Registered user email</label><input name="email" type="email" required placeholder="person@example.com">',
+ '<label>User email</label><input name="email" type="email" required placeholder="person@example.com">',
  '<label>Company role</label><select name="role">',
  '<option value="owner">Owner</option><option value="admin">Admin</option><option value="accountant">Accountant</option>',
  '<option value="manager">Manager</option><option value="viewer">Viewer</option><option value="clerk">Clerk</option></select>',
- '<p class="tiny">The user must already have a FinSight account. This does not send an invitation.</p>'
+ '<p class="tiny">Super Admin creates or assigns this user. New users receive a secure invitation to set their password.</p>'
  ].join('');
- modal('Assign User · '+c.name,fields,'Assign User',d=>api('assign_member',id,d));
+ modal('Assign User · '+c.name,fields,'Create / Assign User',async d=>{
+  const {data:session}=await client.auth.getSession();
+  if(!session?.session?.access_token)throw Error('Super Admin session expired.');
+  const response=await fetch(SB_URL+'/functions/v1/finsight-super-admin-invite-user',{method:'POST',headers:{
+   'Content-Type':'application/json','apikey':SB_KEY,
+   'Authorization':'Bearer '+session.session.access_token
+  },body:JSON.stringify({...d,company_id:id})});
+  const result=await response.json();
+  if(!response.ok||!result?.success)throw Error(result?.error||'User invitation failed.');
+  return result;
+ });
 }
 async function runChange(action,company,data,message){
  if(busy)return;
