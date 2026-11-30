@@ -65,7 +65,7 @@ function attach(sb,authGate){
     if(!email)throw new Error('Enter your email address.');
     const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:redirect});
     if(error)throw error;
-    message('If an account exists for this email, a password reset link will be sent. Check your inbox and spam folder.');
+    message('If this email belongs to an existing FinSight account, a reset link will be sent. If it is not registered, please contact your administrator.');
    }else if(mode==='password'){
     const password=el('onlineRecoveryPassword').value;
     if(password.length<8)throw new Error('Use at least 8 characters.');
