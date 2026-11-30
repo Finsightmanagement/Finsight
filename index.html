@@ -9191,7 +9191,48 @@ function init(){if($('#sales-recon-workspace'))return;const nav=$('.sidebar .nav
  document.addEventListener('finsight:cloud-state-loaded',async()=>{if(isClerk()){lockClerk();open();}await refresh();});
  if(platform().companyId){if(isClerk()){lockClerk();open()}refresh();}
  }
-function lockClerk(){document.body.classList.toggle('sr-clerk-session',isClerk());if(!isClerk())return;$$('.sidebar .nav-item').forEach(n=>{if(n.dataset.page!=='sales-recon-workspace')n.style.display='none'});$$('.sidebar .nav-section').forEach(n=>n.style.display='none');const menu=$('#sr-refresh');if(menu)menu.style.display='none';}
+function lockClerk(){
+ const clerk=isClerk();
+ document.body.classList.toggle('sr-clerk-session',clerk);
+ if(!clerk)return;
+ const allowed=new Set(['sales-recon-workspace','stock-take-clerk']);
+ const financialLabels=new Set(['Dashboard','Sales','Receive Sales','Supplier Bills','Write Cheque','Petty Cash','Fund Transfer','Fund Deposit','General Journal','Chart of Accounts','Reports','Inventory','Inventory & COGS','Banking','Accounts','Users','Settings','Sales Reconciliation']);
+ function restrictedNode(el){
+  const page=el.dataset?.page||el.getAttribute?.('data-page')||el.getAttribute?.('data-target-page');
+  if(page)return !allowed.has(page);
+  const label=(el.textContent||'').replace(/\s+/g,' ').trim();
+  return financialLabels.has(label)&&label!=='Sales Reconciliation';
+ }
+ function enforceClerkNavigation(){
+  if(!isClerk())return;
+  document.querySelectorAll('.sidebar .nav-section').forEach(el=>{if(el.style.display!=='none')el.style.display='none'});
+  document.querySelectorAll('.sidebar .nav-item, header [data-page], nav [data-page], .topbar [data-page], [role="navigation"] [data-page]').forEach(el=>{
+   if(restrictedNode(el)){if(el.style.display!=='none')el.style.display='none';}
+  });
+  // Modern top navigation and its More dropdown can use links or buttons rather than old sidebar items.
+  document.querySelectorAll('header a,header button,nav a,nav button,.topbar a,.topbar button,[role="navigation"] a,[role="navigation"] button,[role="menuitem"]').forEach(el=>{
+   if(restrictedNode(el)){if(el.style.display!=='none')el.style.display='none';}
+  });
+  const refresh=$('#sr-refresh');if(refresh&&refresh.style.display!=='none')refresh.style.display='none';
+ }
+ if(!window.finsightClerkNavigationBound){
+  window.finsightClerkNavigationBound=true;
+  document.addEventListener('click',function(event){
+   if(!isClerk())return;
+   const target=event.target?.closest?.('[data-page],[data-target-page],header a,header button,nav a,nav button,[role="menuitem"]');
+   if(!target||!restrictedNode(target))return;
+   event.preventDefault();event.stopImmediatePropagation();event.stopPropagation();
+   if(typeof toast==='function')toast('This section is not available to Clerk users.');
+  },true);
+  let queued=false;
+  const observer=new MutationObserver(()=>{
+   if(queued||!isClerk())return;
+   queued=true;requestAnimationFrame(()=>{queued=false;enforceClerkNavigation();});
+  });
+  observer.observe(document.body,{childList:true,subtree:true});
+ }
+ enforceClerkNavigation();
+}
 function open(){$$('.page').forEach(p=>p.classList.toggle('active',p.id==='sales-recon-workspace'));$$('.sidebar .nav-item').forEach(n=>n.classList.toggle('active',n.dataset.page==='sales-recon-workspace'));$('#pageTitle').textContent='Sales Reconciliation';if($('#pageSub'))$('#pageSub').textContent='';render()}
 window.finsightOpenClerkWorkspace=()=>{if(!$('#sales-recon-workspace'))init();lockClerk();open()};
 function render(){const root=$('#sr-root');if(!root)return;const clerk=isClerk();$$('[data-rt]').forEach(b=>{b.classList.toggle('on',b.dataset.rt===mode);b.hidden=(b.dataset.rt==='staff'&&!isAdmin())});if(mode==='staff'&&!isAdmin())mode='form';
