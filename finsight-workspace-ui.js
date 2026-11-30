@@ -60,15 +60,30 @@ function nav(){
  }
  const name=document.createElement('span');name.textContent='FinSight';
  brand.appendChild(name);
+ // These are display preferences, not permissions. Only existing visible
+ // sidebar links may be promoted; every other authorized link stays under More.
+ const pinned=['dashboard','sales','bills','accounting','general-journal','cheques','inventory'];
+ const keys=item=>{
+  const name=item.label.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  if(name==='general journal'||name==='journal')return 'general-journal';
+  return item.id;
+ };
+ const primary=pinned.map(id=>items.find(item=>keys(item)===id)).filter(Boolean);
+ const mainIds=new Set(primary.map(item=>item.id));
+ const overflow=items.filter(item=>!mainIds.has(item.id));
  const links=document.createElement('div');links.className='fs-ui-nav-links';
- items.slice(0,6).forEach(item=>links.appendChild(button(item)));
+ primary.forEach(item=>links.appendChild(button(item)));
  bar.append(brand,links);
- if(items.length>6){
+ if(overflow.length){
   const more=document.createElement('div');more.className='fs-ui-more';
   const trigger=document.createElement('button');trigger.type='button';trigger.className='fs-ui-more-trigger';trigger.textContent='More ▾';
+  trigger.setAttribute('aria-expanded','false');
   const list=document.createElement('div');list.className='fs-ui-more-list';
-  items.slice(6).forEach(item=>list.appendChild(button(item)));
-  trigger.addEventListener('click',()=>list.classList.toggle('open'));
+  overflow.forEach(item=>list.appendChild(button(item)));
+  trigger.addEventListener('click',()=>{
+   const expanded=list.classList.toggle('open');
+   trigger.setAttribute('aria-expanded',String(expanded));
+  });
   more.append(trigger,list);bar.appendChild(more);
  }
  document.body.prepend(bar);
