@@ -1,0 +1,4 @@
+(()=>{'use strict';
+function attach(){const a=document.getElementById('openItemCsvManager12'),b=document.getElementById('downloadItemCsvTemplate12');if(a)a.onclick=()=>{if(typeof window.openStockItemManagerV18593==='function')window.openStockItemManagerV18593();else alert('Open Inventory & COGS to load the item manager first.')};if(b)b.onclick=()=>{const blob=new Blob(['Item,Unit,Category,Track Variance,Unit Cost\nTomatoes,Kg,Vegetables,Yes,150\nChicken,Kg,Perishables,Yes,450\nSoda,Bottle,Drinks,Yes,\nBurger Boxes,Pcs,Packaging,Yes,25\n'],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='FinSight_Purchase_Recipe_Item_Setup.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',attach);else attach();
+})();
