@@ -27,9 +27,8 @@ body:has(#onlineAuthGate.hidden):not(.online-loading) .app>.main{
  display:flex;align-items:center;gap:10px;white-space:nowrap;
  font-size:23px;font-weight:800;letter-spacing:-.035em;
 }
-#fs-top-navigation .fs-ui-brand:before{
- content:"";width:22px;height:27px;display:block;border-radius:7px;
- background:linear-gradient(140deg,#b19cf7,#5532bd);
+#fs-top-navigation .fs-ui-brand .fs-ui-brand-logo{
+ display:block;width:36px;height:36px;object-fit:contain;flex-shrink:0;
 }
 #fs-top-navigation .fs-ui-nav-links{
  display:flex;flex:1;min-width:0;align-items:center;gap:4px;
