@@ -8571,14 +8571,15 @@ new MutationObserver(()=>setTimeout(install,0)).observe(document.body,{childList
    try{
      const d=await load();
      openModal('Menu Items & Recipes','',`<div id="fsMenuGrid"><div><div class="fs-menu-toolbar" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px"><input class="input" id="fsMenuSearch" placeholder="Search menu items" style="flex:1 1 180px;min-width:0;max-width:100%"><select class="input" id="fsMenuCategoryFilter" aria-label="Filter menu items by category" style="flex:0 1 170px;min-width:140px;max-width:100%"><option value="">All Categories</option>${d.cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><button class="btn" id="fsMenuImport" style="flex:0 0 auto;white-space:nowrap">Import Menu CSV</button><button class="btn" id="fsRecipeImport" style="flex:0 0 auto;white-space:nowrap">Upload Recipes CSV</button><button class="btn primary" id="fsMenuNew" style="flex:0 0 auto;white-space:nowrap">+ Add Menu Item</button></div><div id="fsMenuList"></div></div><div id="fsMenuEditor"><div class="empty-state">Select a menu item or add a new one.</div></div></div>`);
-     const renderList=(selected='')=>{
+     let selectedMenuId='';
+     const renderList=(selected=selectedMenuId)=>{
        const term=norm(q('#fsMenuSearch').value),category=q('#fsMenuCategoryFilter')?.value||'',rows=d.menu.filter(x=>(!term||norm(x.name).includes(term))&&(!category||x.category_id===category));
        q('#fsMenuList').innerHTML=rows.length?rows.map(x=>`<div class="fs-menu-card ${x.id===selected?'active':''}" data-mid="${x.id}"><b>${esc(x.name)}</b><small>${esc(d.cats.find(c=>c.id===x.category_id)?.name||'No category')} · ${d.lines.filter(l=>l.menu_item_id===x.id).length} ingredient(s) · ${x.is_active===false?'Inactive':'Active'}</small></div>`).join(''):'<div class="empty-state">No menu items.</div>';
        qa('[data-mid]').forEach(b=>b.onclick=()=>edit(b.dataset.mid));
      };
      const bindRemove=()=>qa('.fsMenuRemove').forEach(b=>b.onclick=()=>{b.closest('.recipe-line-row').remove();if(!q('.recipe-line-row',q('#fsMenuLines')))q('#fsMenuLines').insertAdjacentHTML('beforeend',line(d));bindRemove()});
      const edit=(id=null)=>{
-       const m=d.menu.find(x=>x.id===id)||null;renderList(m?.id||'');
+       let m=d.menu.find(x=>x.id===id)||null;selectedMenuId=m?.id||'';renderList(selectedMenuId);
        const existing=m?d.lines.filter(x=>x.menu_item_id===m.id):[];
        q('#fsMenuEditor').innerHTML=`<div class="form-grid">
          <div class="field"><label>Menu / Sales Item</label><input class="input" id="fsmName" value="${esc(m?.name||'')}"></div>
@@ -8601,7 +8602,14 @@ new MutationObserver(()=>setTimeout(install,0)).observe(document.body,{childList
            if(mid){let r=await sb.from('menu_items').update({name,category_id:cat,income_account_id:income,is_active:active}).eq('company_id',cid).eq('id',mid);if(r.error)throw r.error;r=await sb.from('recipe_lines').delete().eq('company_id',cid).eq('menu_item_id',mid);if(r.error)throw r.error}
            else{const r=await sb.from('menu_items').insert({company_id:cid,name,category_id:cat,income_account_id:income,is_active:active}).select('id').single();if(r.error)throw r.error;mid=r.data.id}
            if(rows.length){const r=await sb.from('recipe_lines').insert(rows.map(x=>({company_id:cid,menu_item_id:mid,...x})));if(r.error)throw r.error;}
-           toast('Menu item and recipe saved');closeModal();setTimeout(()=>window.openRecipeManager(),100);
+           // Update the visible list in place. Do not close/reopen the modal,
+           // navigate home, reset its filters, or discard the current editor.
+           if(m){Object.assign(m,{name,category_id:cat,income_account_id:income,is_active:active});}
+           else{m={id:mid,name,category_id:cat,income_account_id:income,is_active:active};d.menu.push(m);}
+           d.lines=d.lines.filter(x=>x.menu_item_id!==mid).concat(rows.map(x=>({menu_item_id:mid,...x})));
+           selectedMenuId=mid;
+           renderList();
+           toast('Menu item and recipe saved');
          }catch(e){toast(e.message||String(e))}
          finally{btn.disabled=false;btn.textContent='Save Menu Item & Recipe'}
        };
