@@ -9200,7 +9200,7 @@ function lockClerk(){
  function restrictedNode(el){
   const page=el.dataset?.page||el.getAttribute?.('data-page')||el.getAttribute?.('data-target-page');
   if(page)return !allowed.has(page);
-  const label=(el.textContent||'').replace(/\\s+/g,' ').trim();
+  const label=(el.textContent||'').replace(/\s+/g,' ').trim();
   return financialLabels.has(label)&&label!=='Sales Reconciliation';
  }
  function enforceClerkNavigation(){
