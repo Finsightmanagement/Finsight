@@ -154,15 +154,65 @@ Deno.serve(async (req) => {
       },
     );
 
-    // Account creation is restricted to registered FinSight platform administrators.
-    // This check is server-side and must remain in place even if the UI changes.
-    const { data:platformPermission,error:permissionError } = await admin
-      .from("finsight_platform_admins").select("user_id")
-      .eq("user_id",caller.id).maybeSingle();
-    if(permissionError)throw permissionError;
-    if(!platformPermission){
-      return new Response(JSON.stringify({error:"Only FinSight Super Admin can create user accounts."}),
-       {status:403,headers:{...corsHeaders,"Content-Type":"application/json"}});
+    // ------------------------------------------------------
+    // 5. Verify caller is active Owner/Admin of company
+    // ------------------------------------------------------
+
+    const { data: callerMembership, error: membershipError } =
+      await admin
+        .from("company_memberships")
+        .select("id, role, is_active")
+        .eq("company_id", companyId)
+        .eq("user_id", caller.id)
+        .eq("is_active", true)
+        .maybeSingle();
+
+    if (membershipError) {
+      throw membershipError;
+    }
+
+    if (
+      !callerMembership ||
+      !["owner", "admin"].includes(callerMembership.role)
+    ) {
+      return new Response(
+        JSON.stringify({
+          error:
+            "Only an Owner or Admin of this company can invite users.",
+        }),
+        {
+          status: 403,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json",
+          },
+        },
+      );
+    }
+
+    // ------------------------------------------------------
+    // 6. Role escalation rule
+    //
+    // Admin may not create another Owner.
+    // Only an Owner may assign Owner.
+    // ------------------------------------------------------
+
+    if (
+      role === "owner" &&
+      callerMembership.role !== "owner"
+    ) {
+      return new Response(
+        JSON.stringify({
+          error: "Only an Owner can assign the Owner role.",
+        }),
+        {
+          status: 403,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": "application/json",
+          },
+        },
+      );
     }
 
     // ------------------------------------------------------
