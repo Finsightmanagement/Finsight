@@ -127,14 +127,13 @@ function restore(){
  state.active=null;state.page=null;
 }
 function orderInventoryMovement(holder){
- // Reuse the real button and its click handler; never create a second copy.
- const all=$('button',holder);
- const movements=all.filter(b=>(b.textContent||'').replace(/\\s+/g,' ').trim().toLowerCase()==='inventory movement');
- const closing=all.find(b=>(b.textContent||'').replace(/\\s+/g,' ').trim().toLowerCase()==='closing stock');
+ // Keep the existing Inventory Movement button and handler; avoid duplicated actions.
+ const all=Array.from(holder.querySelectorAll('button'));
+ const label=b=>(b.textContent||'').trim().replace(/\s+/g,' ').toLowerCase();
+ const movements=all.filter(b=>label(b)==='inventory movement');
+ const closing=all.find(b=>label(b)==='closing stock');
  const selected=movements.find(b=>b.id==='inventoryMovementBtn')||movements[0];
- if(selected&&closing&&selected!==closing&&selected.parentNode!==closing.parentNode){
-   closing.parentNode.insertBefore(selected,closing);
- }else if(selected&&closing&&selected.nextElementSibling!==closing){
+ if(selected&&closing&&selected.nextElementSibling!==closing){
    closing.parentNode.insertBefore(selected,closing);
  }
 }
