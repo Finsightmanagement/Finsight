@@ -149,7 +149,7 @@ function cleanRepeatedHeaderActions(holder){
   if(!label)continue;
   // Do not deduplicate generic controls used by different report widgets.
   if(!['purchase / recipe items','menu items & recipes','semi-finished goods','supplier price list','opening stock','closing stock','inventory movement'].includes(label))continue;
-  if(seen.has(label)){
+  if((label==='inventory movement' && holder.querySelector('#inventoryMovementBtn') && button.id!=='inventoryMovementBtn') || seen.has(label)){
     button.classList.add('fs-ui-repeated-action');
     button.setAttribute('data-fs-ui-duplicate','true');
   }else seen.add(label);
