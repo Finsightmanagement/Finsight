@@ -7667,10 +7667,10 @@ function reconQty(v){return v==null?'—':num(v).toLocaleString('en-KE',{maximum
 function reconUnit(id){const x=reconItems().find(x=>String(x.id)===String(id))||window.finsightStockItems?.find(x=>String(x.id)===String(id));return x?.unit||'Unit'}
 function reconName(id){return reconItems().find(x=>String(x.id)===String(id))?.name||'Stock Item'}
 function reconInputLines(tb){return qa('tr',tb).filter(r=>q('.irinclude',r)?.checked!==false).map(r=>{const raw=q('.irq',r).value.trim();return{stock_item_id:q('.iri',r).value,quantity:raw===''?null:Number(raw),explanation:(q('.ire',r)?.value||'').trim()}})}
-function addReconInputLine(tb,line={}){
+function addReconInputLine(tb,line={},viewOnly=false){
  const items=reconItems();if(!items.length)return;
  const tr=document.createElement('tr');
- tr.innerHTML=`<td style="text-align:center"><input class="irinclude" type="checkbox" ${line.include===false?'':'checked'}></td>
+ tr.innerHTML=`<td ${viewOnly?'style="display:none"':'style="text-align:center"'}><input class="irinclude" type="checkbox" ${line.include===false?'':'checked'}></td>
  <td><select class="input iri">${items.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></td>
  <td class="irunit">—</td>
  <td><input class="input irq" type="number" min="0" step="0.001" value="${line.quantity==null?'':esc(line.quantity)}" placeholder="0"></td>
@@ -7722,7 +7722,7 @@ async function openReconciliation(existing=null,viewOnly=false){
    </div>
    <div style="overflow:auto;margin-top:14px">
      <table class="line-table">
-       <thead><tr><th>Include</th><th>Stock Item</th><th>Unit</th><th>Physical Quantity</th><th></th></tr></thead>
+       <thead><tr>${viewOnly?'':'<th>Include</th>'}<th>Stock Item</th><th>Unit</th><th>Physical Quantity</th><th></th></tr></thead>
        <tbody id="irLines"></tbody>
      </table>
    </div>
@@ -7739,7 +7739,7 @@ async function openReconciliation(existing=null,viewOnly=false){
    ${viewOnly?'':'<button class="btn primary" type="button" id="irSave" style="display:none">'+(editing?'Save Changes':'Submit for Approval')+'</button>'}
  </div>`);
  const tb=q('#irLines');
- lines.forEach(x=>addReconInputLine(tb,x));
+ lines.forEach(x=>addReconInputLine(tb,x,viewOnly));
  const toggle=q('#irToggleDetails'),physical=q('#irPhysicalSection');
  toggle.onclick=()=>{
    const hide=physical.style.display!=='none';
@@ -7756,9 +7756,18 @@ async function openReconciliation(existing=null,viewOnly=false){
  const varianceChoices=new Map();
  let varianceLoaded=false, varianceDirty=false;
  function updateVarianceReport(){
-   displayedCalculated=(calculated||[]).map(r=>varianceChoices.get(String(r.stock_item_id))===false
-     ?{...r,variance_qty:null,variance_pct:null,variance_value:null}:r);
-   renderReconCalculation(q('#irCalculation'),displayedCalculated,viewOnly);
+   displayedCalculated=(calculated||[]).filter(r=>varianceChoices.get(String(r.stock_item_id))===true);
+   const host=q('#irCalculation');
+   if(!displayedCalculated.length){
+     host.innerHTML='<div class="empty-state">No items selected for variance reporting.</div>';
+   }else{
+     renderReconCalculation(host,displayedCalculated,viewOnly);
+   }
+   if(viewOnly){
+     const pdf=q('#irExportPdf'),excel=q('#irExportExcel');
+     if(pdf)pdf.style.display=displayedCalculated.length?'inline-flex':'none';
+     if(excel)excel.style.display=displayedCalculated.length?'inline-flex':'none';
+   }
  }
  function renderVariancePicker(){
    const host=q('#irVariancePicker');
@@ -7800,15 +7809,14 @@ async function openReconciliation(existing=null,viewOnly=false){
          const saved=await rpc('get_stock_take_variance_preferences',{p_company:cid(),p_reconciliation:existing.id});
          const previously=new Map((saved||[]).map(x=>[String(x.stock_item_id),x.show_variance]));
          calculated.forEach(r=>{
-           const key=String(r.stock_item_id),item=reconItems().find(x=>String(x.id)===key);
-           varianceChoices.set(key,previously.has(key)?previously.get(key):item?.track_variance!==false);
+           const key=String(r.stock_item_id);
+           varianceChoices.set(key,previously.has(key)?previously.get(key):false);
          });
          varianceLoaded=true;
        }else calculated.forEach(r=>{const key=String(r.stock_item_id);if(!varianceChoices.has(key))varianceChoices.set(key,false)});
        updateVarianceReport();renderVariancePicker();
      }else renderReconCalculation(q('#irCalculation'),calculated,viewOnly);
      if(!viewOnly)q('#irSave').style.display='inline-flex';
-     if(viewOnly){q('#irExportPdf').style.display='inline-flex';q('#irExportExcel').style.display='inline-flex'}
    }catch(e){toast(e.message||String(e))}
    finally{b.disabled=false;b.textContent=viewOnly?'Refresh Calculation':'Calculate Reconciliation'}
  }
