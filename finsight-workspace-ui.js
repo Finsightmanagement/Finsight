@@ -126,6 +126,18 @@ function restore(){
  state.active?.holder?.remove();
  state.active=null;state.page=null;
 }
+function orderInventoryMovement(holder){
+ // Reuse the real button and its click handler; never create a second copy.
+ const all=$('button',holder);
+ const movements=all.filter(b=>(b.textContent||'').replace(/\\s+/g,' ').trim().toLowerCase()==='inventory movement');
+ const closing=all.find(b=>(b.textContent||'').replace(/\\s+/g,' ').trim().toLowerCase()==='closing stock');
+ const selected=movements.find(b=>b.id==='inventoryMovementBtn')||movements[0];
+ if(selected&&closing&&selected!==closing&&selected.parentNode!==closing.parentNode){
+   closing.parentNode.insertBefore(selected,closing);
+ }else if(selected&&closing&&selected.nextElementSibling!==closing){
+   closing.parentNode.insertBefore(selected,closing);
+ }
+}
 function cleanRepeatedHeaderActions(holder){
  // Several legacy Inventory enhancements contribute identical action buttons.
  // Keep the first visible action, retain all underlying nodes/listeners untouched.
@@ -137,7 +149,7 @@ function cleanRepeatedHeaderActions(holder){
   const label=(button.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
   if(!label)continue;
   // Do not deduplicate generic controls used by different report widgets.
-  if(!['purchase / recipe items','menu items & recipes','semi-finished goods','supplier price list','opening stock','closing stock'].includes(label))continue;
+  if(!['purchase / recipe items','menu items & recipes','semi-finished goods','supplier price list','opening stock','closing stock','inventory movement'].includes(label))continue;
   if(seen.has(label)){
     button.classList.add('fs-ui-repeated-action');
     button.setAttribute('data-fs-ui-duplicate','true');
@@ -190,6 +202,7 @@ function arrange(){
   el.classList.add('fs-ui-moved');
   holder.appendChild(el);
  }
+ if(section.id==='inventory')orderInventoryMovement(holder);
  cleanRepeatedHeaderActions(holder);
  holder.hidden=holder.children.length===0;
  document.body.dataset.fsActiveSection=section.id||'';
