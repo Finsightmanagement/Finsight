@@ -179,3 +179,18 @@ body.fs-workspace-ready .app>.main>.page{min-width:0}
 
 /* Duplicate legacy Inventory action labels are not shown twice in the shared header. */
 .fs-ui-header-controls button.fs-ui-repeated-action{display:none!important}
+
+/* Inventory header: fit only the visible heading and action controls.
+   Keep all original buttons/listeners; do not reserve an empty third row. */
+body.fs-workspace-ready[data-fs-active-section="inventory"] .app>.main>.topbar{
+ height:auto!important;
+ min-height:0!important;
+ grid-template-rows:min-content min-content!important;
+ grid-auto-rows:min-content!important;
+ align-content:start!important;
+}
+body.fs-workspace-ready[data-fs-active-section="inventory"] .app>.main>.topbar .fs-ui-header-controls{
+ height:auto!important;
+ min-height:0!important;
+ align-self:start!important;
+}
