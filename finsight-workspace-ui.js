@@ -127,14 +127,17 @@ function restore(){
  state.active=null;state.page=null;
 }
 function orderInventoryMovement(holder){
- // Keep the existing Inventory Movement button and handler; avoid duplicated actions.
- const all=Array.from(holder.querySelectorAll('button'));
- const label=b=>(b.textContent||'').trim().replace(/\s+/g,' ').toLowerCase();
- const movements=all.filter(b=>label(b)==='inventory movement');
- const closing=all.find(b=>label(b)==='closing stock');
- const selected=movements.find(b=>b.id==='inventoryMovementBtn')||movements[0];
- if(selected&&closing&&selected.nextElementSibling!==closing){
-   closing.parentNode.insertBefore(selected,closing);
+ // Keep exactly one functional Inventory Movement button.
+ const all=[...holder.querySelectorAll('button')];
+ const label=b=>(b.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
+ const movement=all.filter(b=>label(b)==='inventory movement');
+ const canonical=movement.find(b=>b.id==='inventoryMovementBtn')||movement[0];
+ for(const button of movement){
+   if(button!==canonical)button.remove();
+ }
+ const closing=[...holder.querySelectorAll('button')].find(b=>label(b)==='closing stock');
+ if(canonical&&closing&&canonical!==closing&&canonical.nextElementSibling!==closing){
+   closing.parentNode.insertBefore(canonical,closing);
  }
 }
 function cleanRepeatedHeaderActions(holder){
@@ -183,6 +186,19 @@ function arrange(){
    }
  }
  const candidates=sectionCandidates(section);
+ // Inventory is reconstructed by renderInventory(). Its prior title can remain
+ // attached to the sticky header even after its replacement has been rendered
+ // in the page. Discard that retired title, not just its duplicate buttons.
+ if(section.id==='inventory'){
+   const currentTitle=candidates.find(el=>el.matches('.section-title'));
+   for(const record of [...state.active.moved]){
+     if(record.parent===section && record.el.matches('.section-title') &&
+        currentTitle && record.el!==currentTitle){
+       record.el.remove();
+       state.active.moved.splice(state.active.moved.indexOf(record),1);
+     }
+   }
+ }
  // Stock Take recreates its toolbar when changing mode. Discard any former
  // detached toolbar before moving the newly rendered one.
  for(const record of [...state.active.moved]){
