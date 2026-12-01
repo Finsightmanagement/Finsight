@@ -194,6 +194,20 @@ function arrange(){
    for(const record of [...state.active.moved]){
      if(record.parent===section && record.el.matches('.section-title') &&
         currentTitle && record.el!==currentTitle){
+       // Some older Inventory enhancements still own working actions (such as
+       // Opening Stock and Closing Stock). Transfer unique live controls to the
+       // current action row before retiring the stale header.
+       const target=currentTitle.querySelector('.cogs-actions')||currentTitle.lastElementChild;
+       const buttonLabel=b=>(b.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
+       if(target){
+         const available=new Set($('button',currentTitle).map(buttonLabel));
+         for(const button of $('button',record.el)){
+           const label=buttonLabel(button);
+           if(!label||available.has(label))continue;
+           target.appendChild(button);
+           available.add(label);
+         }
+       }
        record.el.remove();
        state.active.moved.splice(state.active.moved.indexOf(record),1);
      }
