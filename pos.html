@@ -192,14 +192,15 @@ function setRefresh(){
   try{
    const before=JSON.stringify(S.orders);
    await loadKitchen();stamp('kitchen');
-   if(before!==JSON.stringify(S.orders)&&!document.activeElement?.matches('input,textarea,select'))render();
+   if(before!==JSON.stringify(S.orders))render();
   }catch(e){console.warn('Kitchen refresh:',e.message)}finally{busy=false}
  };
  const notify=()=>{if(debounce)clearTimeout(debounce);debounce=setTimeout(refresh,75)};
  S.liveChannel=S.db.channel('pos-kitchen-'+S.ws.outlet_id)
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'pos_kitchen_notifications',filter:'outlet_id=eq.'+S.ws.outlet_id},notify)
-  .subscribe(status=>{if(status==='CHANNEL_ERROR')console.warn('Kitchen Realtime disconnected; fallback remains active')});
- S.timer=setInterval(refresh,15000);
+  .subscribe(status=>{if(status==='SUBSCRIBED')void refresh();if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Kitchen Realtime disconnected; automatic fallback remains active')});
+ // Keep the kitchen live even if Realtime is blocked or disconnected.
+ S.timer=setInterval(refresh,2500);
 }
 function togglePosProfile(){S.profileOpen=!S.profileOpen;render()}
 function shell(){const groups=S.role==='Admin'?[['management','Back Office','⚙'],['reports','Shift Reports','▤'],['receipt','Receipt Templates','▧'],['integrations','Integrations','⇄']]:S.role==='Kitchen'?[['kitchen','Kitchen Orders','♨']]:[['checkout','Checkout','▣'],['history','Order History','▤'],['tables','Tables','▦'],['shift','Till Shift','◷']];return `<div class="app"><aside class="sidebar"><div class="brand"><span class="mark">F</span> FinSight POS</div>${groups.map(([id,label,ico])=>`<button class="nav ${S.page===id?'active':''}" onclick="go('${id}')">${ico} &nbsp; ${label}</button>`).join('')}<div class="sidebottom">${esc(S.ws.company_name)} · ${esc(S.role)}</div></aside><main class="main"><div class="topbar"><div><div class="sub">${esc(S.ws.company_name)} · ${esc(S.ws.outlet_name)}</div><h1 style="margin:2px 0 0">${esc(Object.fromEntries(groups.map(([id,label])=>[id,label]))[S.page]||'FinSight POS')}</h1></div><div class="actions">${posThemeButton()}<span class="pill">${esc(S.role)}</span><div class="pos-profile-wrap"><button type="button" class="pos-profile-button" aria-label="Profile menu" aria-expanded="${S.profileOpen?'true':'false'}" onclick="togglePosProfile()"><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></button>${S.profileOpen?`<div class="pos-profile-menu"><strong>${esc(S.employee?.name||'Employee')}</strong>${b('Switch Workspace','chooseRole()','wide')}${b('Sign Out','logout()','wide')}</div>`:''}</div></div></div>${notice()}${screen()}</main></div>${S.page==='history'&&S.paymentOrder?paymentPanel():''}`}
