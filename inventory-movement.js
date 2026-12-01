@@ -66,7 +66,7 @@ function printReport(){
  if(!report||!rows().length)return;
  const win=window.open('','_blank');
  if(!win){notify('Allow pop-ups to print the report.');return;}
- win.document.write(reportHtml()+'<script>window.onload=()=>window.print()<\\/script>');
+ win.document.write(reportHtml().replace('</body></html>','<script>window.onload=()=>window.print()</script></body></html>'));
  win.document.close();
 }
 function exportExcel(){
