@@ -7731,6 +7731,7 @@ async function openReconciliation(existing=null,viewOnly=false){
      <button class="btn" type="button" id="irStockCsv">Upload Stock Take CSV</button>
    </div>`}
  </div>
+ ${viewOnly?'<div id="irVariancePicker" class="card panel" style="margin-top:14px;padding:14px"><div class="empty-state">Loading variance selection…</div></div>':''}
  <div id="irCalculation" style="margin-top:16px"></div>
  <div class="modal-actions">
    ${viewOnly?'<button class="btn" type="button" id="irExportPdf" style="display:none">Export PDF</button><button class="btn" type="button" id="irExportExcel" style="display:none">Export Excel</button>':''}
@@ -7751,7 +7752,39 @@ async function openReconciliation(existing=null,viewOnly=false){
    q('#irAdd').onclick=()=>addReconInputLine(tb,{include:true});
    q('#irStockCsv').onclick=()=>window.finsightUploadStockTakeCsv?.();
  }
- let calculated=null;
+ let calculated=null, displayedCalculated=null;
+ const varianceChoices=new Map();
+ let varianceLoaded=false, varianceDirty=false;
+ function updateVarianceReport(){
+   displayedCalculated=(calculated||[]).map(r=>varianceChoices.get(String(r.stock_item_id))===false
+     ?{...r,variance_qty:null,variance_pct:null,variance_value:null}:r);
+   renderReconCalculation(q('#irCalculation'),displayedCalculated,viewOnly);
+ }
+ function renderVariancePicker(){
+   const host=q('#irVariancePicker');
+   if(!host||!viewOnly)return;
+   const rows=calculated||[];
+   host.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
+      <div><b>Show Variance — This Stock Take Only</b><div class="small-note">Choose which counted items show variance for this reconciliation. Physical counts and COGS remain unchanged.</div></div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap"><button type="button" class="btn" id="irVarianceAll">Select All</button><button type="button" class="btn" id="irVarianceNone">Deselect All</button><button type="button" class="btn primary" id="irVarianceSave">Save Selection</button></div>
+    </div><div id="irVarianceStatus" class="small-note" role="status" style="margin:7px 0">${varianceDirty?'Unsaved changes':'Selection is specific to this stock-take period.'}</div>
+    <div style="max-height:260px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:7px">
+      ${rows.map(r=>`<label style="display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer"><input type="checkbox" class="ir-variance-choice" data-item="${esc(r.stock_item_id)}" ${varianceChoices.get(String(r.stock_item_id))!==false?'checked':''}><span>${esc(reconName(r.stock_item_id))}</span></label>`).join('')}
+    </div>`;
+   const sync=()=>{qa('.ir-variance-choice',host).forEach(ch=>varianceChoices.set(String(ch.dataset.item),ch.checked));varianceDirty=true;updateVarianceReport();q('#irVarianceStatus').textContent='Unsaved changes — click Save Selection.';};
+   qa('.ir-variance-choice',host).forEach(ch=>ch.onchange=sync);
+   q('#irVarianceAll').onclick=()=>{qa('.ir-variance-choice',host).forEach(ch=>ch.checked=true);sync()};
+   q('#irVarianceNone').onclick=()=>{qa('.ir-variance-choice',host).forEach(ch=>ch.checked=false);sync()};
+   q('#irVarianceSave').onclick=async()=>{
+     const b=q('#irVarianceSave'),status=q('#irVarianceStatus');b.disabled=true;b.textContent='Saving…';
+     try{
+       const choices=rows.map(r=>({stock_item_id:r.stock_item_id,show_variance:varianceChoices.get(String(r.stock_item_id))!==false}));
+       await rpc('save_stock_take_variance_preferences',{p_company:cid(),p_reconciliation:existing.id,p_choices:choices});
+       varianceDirty=false;status.textContent='Variance selection saved for this stock take.';toast('Variance selection saved');
+     }catch(e){status.textContent=e.message||String(e);toast(e.message||String(e))}
+     finally{b.disabled=false;b.textContent='Save Selection'}
+   };
+ }
  async function doCalc(){
    const date=q('#irDate').value,rows=reconInputLines(tb);
    if(!date)return toast('Choose the stock date.');
@@ -7762,7 +7795,18 @@ async function openReconciliation(existing=null,viewOnly=false){
    try{
      calculated=await calculateRecon(date,rows,existing?.id||null);
      calculated=(calculated||[]).map(r=>({...r,explanation:(rows.find(x=>String(x.stock_item_id)===String(r.stock_item_id))?.explanation||'')}));
-     renderReconCalculation(q('#irCalculation'),calculated,viewOnly);
+     if(viewOnly){
+       if(!varianceLoaded){
+         const saved=await rpc('get_stock_take_variance_preferences',{p_company:cid(),p_reconciliation:existing.id});
+         const previously=new Map((saved||[]).map(x=>[String(x.stock_item_id),x.show_variance]));
+         calculated.forEach(r=>{
+           const key=String(r.stock_item_id),item=reconItems().find(x=>String(x.id)===key);
+           varianceChoices.set(key,previously.has(key)?previously.get(key):item?.track_variance!==false);
+         });
+         varianceLoaded=true;
+       }else calculated.forEach(r=>{const key=String(r.stock_item_id);if(!varianceChoices.has(key))varianceChoices.set(key,false)});
+       updateVarianceReport();renderVariancePicker();
+     }else renderReconCalculation(q('#irCalculation'),calculated,viewOnly);
      if(!viewOnly)q('#irSave').style.display='inline-flex';
      if(viewOnly){q('#irExportPdf').style.display='inline-flex';q('#irExportExcel').style.display='inline-flex'}
    }catch(e){toast(e.message||String(e))}
@@ -7770,8 +7814,8 @@ async function openReconciliation(existing=null,viewOnly=false){
  }
  q('#irCalculate').onclick=doCalc;
  if(viewOnly){
-   q('#irExportPdf').onclick=()=>calculated?exportReconPdf(existing,calculated):toast('Wait for the reconciliation calculation to finish.');
-   q('#irExportExcel').onclick=()=>calculated?exportReconExcel(existing,calculated):toast('Wait for the reconciliation calculation to finish.');
+   q('#irExportPdf').onclick=()=>displayedCalculated?exportReconPdf(existing,displayedCalculated):toast('Wait for the reconciliation calculation to finish.');
+   q('#irExportExcel').onclick=()=>displayedCalculated?exportReconExcel(existing,displayedCalculated):toast('Wait for the reconciliation calculation to finish.');
    setTimeout(doCalc,0);
  }
  if(!viewOnly)q('#irSave').onclick=async()=>{
