@@ -22,23 +22,57 @@ function rows(){
  const kind=byId('fsMoveType')?.value||'All';
  return (report?.rows||[]).filter(x=>kind==='All'||x.type===kind);
 }
+function totals(list){
+ return list.reduce((a,r)=>{
+  a.in+=Number(r.in)||0;
+  a.out+=Number(r.out)||0;
+  if(r.type==='Purchase')a.purchases+=Number(r.in)||0;
+  if(r.type==='Consumption')a.consumption+=Number(r.out)||0;
+  if(r.type==='Stock Take'){
+   a.stockTakes++;
+   if(r.physical!=null)a.lastPhysical=Number(r.physical);
+   if(r.adjustment!=null){
+    a.adjustment+=Number(r.adjustment)||0;
+    if(Number(r.adjustment)>0)a.adjustmentIn+=Number(r.adjustment);
+    if(Number(r.adjustment)<0)a.adjustmentOut+=-Number(r.adjustment);
+   }else a.baselines++;
+  }
+  return a;
+ },{in:0,out:0,purchases:0,consumption:0,adjustment:0,adjustmentIn:0,adjustmentOut:0,stockTakes:0,baselines:0,lastPhysical:null});
+}
 function tableHtml(data){
  const list=rows();
  const unit=esc(data.unit);
  return '<div style="overflow-x:auto"><table class="inventory-recon-table" id="fsMoveTable" style="width:100%"><thead><tr><th>Date</th><th>Particulars</th><th>Reference</th><th>In ('+unit+')</th><th>Out ('+unit+')</th><th>Balance ('+unit+')</th><th>Physical Count</th><th>Adjustment</th></tr></thead><tbody>'+
  list.map(r=>'<tr data-source-id="'+esc(r.source_id||'')+'" data-source-type="'+esc(r.type)+'"><td>'+esc(r.date)+'</td><td><b>'+esc(r.particulars)+'</b><div class="small-note">'+esc(r.details||'')+'</div></td><td>'+esc(r.reference||'')+'</td><td>'+ (r.in>0?fmt(r.in):'') +'</td><td>'+(r.out>0?fmt(r.out):'')+'</td><td>'+(r.balance==null?'—':fmt(r.balance))+'</td><td>'+(r.physical==null?'':fmt(r.physical))+'</td><td>'+(r.adjustment==null?'':fmt(r.adjustment))+'</td></tr>').join('')+
- '</tbody></table></div>';
+ '<tr style="font-weight:800;background:var(--soft-primary,#f1efff);border-top:2px solid var(--line,#ddd)"><td colspan="3">TOTAL MOVEMENTS ('+list.length+')</td><td>'+fmt(totals(list).in)+'</td><td>'+fmt(totals(list).out)+'</td><td>'+(list.at(-1)?.balance==null?'—':fmt(list.at(-1).balance))+'</td><td>'+(totals(list).lastPhysical==null?'':fmt(totals(list).lastPhysical))+'</td><td>'+fmt(totals(list).adjustment)+'</td></tr></tbody></table></div>';
 }
 function render(){
  const host=byId('fsMoveResults');if(!host)return;
  if(!report){host.innerHTML='<div class="empty-state">Please select a stock item.</div>';return;}
- const d=report;const unit=esc(d.unit);
+ const d=report, unit=esc(d.unit),all=totals(d.rows||[]),view=rows(),filtered=byId('fsMoveType')?.value!=='All';
+ const amount=(n)=>fmt(n)+' '+unit;
+ const card=(name,n)=>'<div class="card kpi"><div class="label">'+name+'</div><div class="value">'+(n==null?'—':amount(n))+'</div></div>';
  host.innerHTML='<div class="grid kpis" style="margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+
- [['Opening Stock',d.opening],['Purchases / In',d.total_in],['Consumption / Out',d.total_out],['Closing Stock',d.closing]].map(x=>'<div class="card kpi"><div class="label">'+x[0]+'</div><div class="value">'+(x[1]==null?'—':fmt(x[1]))+' '+unit+'</div></div>').join('')+'</div>'+
- '<div class="small-note" style="margin:12px 0">'+esc(d.item)+' · '+esc(d.from)+' to '+esc(d.to)+'. Quantities are reconciled to physical stock takes. An unavailable opening balance is shown as — until the first physical baseline.'+(byId('fsMoveType')?.value!=='All'?' Movement-type filter only hides rows; running balances and totals still include all movements.':'')+'</div>'+
- (rows().length?tableHtml(d):'<div class="empty-state">No movements match the selected item, period and movement type.</div>');
- byId('fsMovePdf').disabled=!rows().length;
- byId('fsMoveExcel').disabled=!rows().length;
+   card('Opening Stock',d.opening)+card('Purchases',all.purchases)+card('Recipe Consumption',all.consumption)+
+   card('Stock Take Adjustments',all.adjustment)+card('Closing Balance',d.closing)+
+   card('Last Physical Stock Take',all.lastPhysical)+
+   '</div>'+
+   '<div class="card panel" style="padding:12px 16px;margin-bottom:12px"><b>Movement reconciliation</b>'+
+   '<div style="margin-top:5px">Opening + Purchases − Recipe Consumption + Stock Take Adjustments = Closing Balance</div>'+
+   '<div class="small-note" style="margin-top:5px">Stock Take is a physical count, not a purchase or consumption transaction. Only the difference between the expected balance and actual count is posted here as an adjustment. Positive adjustments add stock; negative adjustments reduce stock.'+
+   (d.opening==null?' This period has no established opening physical balance; amounts before the first stock take cannot be reconciled to a known opening quantity.':'')+
+   '</div></div>'+
+   '<div class="small-note" style="margin:12px 0">'+esc(d.item)+' · '+esc(d.from)+' to '+esc(d.to)+'. '+
+   (filtered?'The totals inside the table reflect visible '+esc(byId('fsMoveType').value)+' rows. The summary above always reflects all movement types.':'Table totals include purchases, recipe consumption and stock take adjustments; physical count is the latest count, not a sum.')+'</div>'+
+   (view.length?tableHtml(d):'<div class="empty-state">No movements match the selected item, period and movement type.</div>')+
+   '<div class="card panel" style="padding:14px;margin-top:12px"><b>Totals for '+(filtered?'selected movement type':'entire period')+'</b>'+
+   '<div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:10px"><div><span class="small-note">Total In</span><div><b>'+amount(totals(view).in)+'</b></div></div>'+
+   '<div><span class="small-note">Total Out</span><div><b>'+amount(totals(view).out)+'</b></div></div>'+
+   '<div><span class="small-note">Net Movement</span><div><b>'+amount(totals(view).in-totals(view).out)+'</b></div></div>'+
+   '<div><span class="small-note">Net Stock Take Adjustment</span><div><b>'+amount(totals(view).adjustment)+'</b></div></div></div></div>';
+ byId('fsMovePdf').disabled=!view.length;
+ byId('fsMoveExcel').disabled=!view.length;
 }
 async function refresh(){
  const item=byId('fsMoveItem')?.value;
@@ -59,8 +93,8 @@ async function refresh(){
 }
 function reportHtml(){
  const d=report;
- const table=byId('fsMoveTable')?.outerHTML||'';
- return '<!doctype html><html><head><meta charset="utf-8"><title>Inventory Movement — '+esc(d.item)+'</title><style>body{font-family:Arial,sans-serif;padding:22px;color:#172033}h2{margin:0 0 6px}p{margin:6px 0 18px;color:#475569}table{border-collapse:collapse;width:100%;font-size:10px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#eae6fa;color:#242035}td:nth-child(n+4){text-align:right}tr:nth-child(even){background:#faf9ff}@page{size:landscape;margin:12mm}</style></head><body><h2>Inventory Movement — '+esc(d.item)+'</h2><p>Period: '+esc(d.from)+' to '+esc(d.to)+' | Unit: '+esc(d.unit)+' | Opening: '+(d.opening==null?'—':fmt(d.opening))+' | Closing: '+(d.closing==null?'—':fmt(d.closing))+'</p>'+table+'</body></html>';
+ const table=byId('fsMoveTable')?.outerHTML||'';const a=totals(d.rows||[]),v=totals(rows());const summary='<p>Purchases: '+fmt(a.purchases)+' | Recipe Consumption: '+fmt(a.consumption)+' | Stock Take Adjustments: '+fmt(a.adjustment)+' | Last Physical Count: '+(a.lastPhysical==null?'—':fmt(a.lastPhysical))+'</p><p>Displayed rows — In: '+fmt(v.in)+' | Out: '+fmt(v.out)+' | Net Adjustment: '+fmt(v.adjustment)+'</p>';
+ return '<!doctype html><html><head><meta charset="utf-8"><title>Inventory Movement — '+esc(d.item)+'</title><style>body{font-family:Arial,sans-serif;padding:22px;color:#172033}h2{margin:0 0 6px}p{margin:6px 0 18px;color:#475569}table{border-collapse:collapse;width:100%;font-size:10px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#eae6fa;color:#242035}td:nth-child(n+4){text-align:right}tr:nth-child(even){background:#faf9ff}@page{size:landscape;margin:12mm}</style></head><body><h2>Inventory Movement — '+esc(d.item)+'</h2><p>Period: '+esc(d.from)+' to '+esc(d.to)+' | Unit: '+esc(d.unit)+' | Opening: '+(d.opening==null?'—':fmt(d.opening))+' | Closing: '+(d.closing==null?'—':fmt(d.closing))+'</p>'+summary+table+'</body></html>';
 }
 function printReport(){
  if(!report||!rows().length)return;
