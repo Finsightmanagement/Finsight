@@ -6674,12 +6674,13 @@ async function validateSales(p){
   const missing=required.filter(h=>idx(p.headers,h)<0);
   if(missing.length)return {errors:[{label:'Required columns missing',column:'Column',items:missing}]};
 
-  const [paymentMap,categoryMap]=await Promise.all([fetchMap('payment_types'),fetchMap('sales_categories')]);
-  const badPayment=[],badCategory=[],badIncome=[],badDate=[],badAmount=[];
+  const [paymentMap,categoryMap,menuMap]=await Promise.all([fetchMap('payment_types'),fetchMap('sales_categories'),fetchMap('menu_items')]);
+  const badPayment=[],badCategory=[],badIncome=[],badDate=[],badAmount=[],badMenuItems=[];
   p.rows.forEach((r,i)=>{
     const pay=clean(r[idx(p.headers,'Payment_Type')]),cat=clean(r[idx(p.headers,'Category')]),
-          inc=clean(r[idx(p.headers,'Income_Account')]),date=salesCsvDate(r[idx(p.headers,'Date')]),
+          item=clean(r[idx(p.headers,'Item')]),inc=clean(r[idx(p.headers,'Income_Account')]),date=salesCsvDate(r[idx(p.headers,'Date')]),
           amount=num(r[idx(p.headers,'Line_Revenue')]);
+    if(!item||!menuMap.get(norm(item))?.is_active)badMenuItems.push(`${rowLabel(i)} — ${item||'(blank item)'}`);
     if(!date)badDate.push(rowLabel(i));
     if(!pay||!paymentMap.get(norm(pay))?.is_active)badPayment.push(pay||rowLabel(i));
     if(!cat||!categoryMap.get(norm(cat))?.is_active)badCategory.push(cat||rowLabel(i));
@@ -6688,6 +6689,7 @@ async function validateSales(p){
   });
   const receivable=accountByName('Sales Receivable',['Asset']);
   const errors=[
+    {label:'Missing / Inactive Menu Items',column:'CSV Row — Menu Item',items:badMenuItems,note:'Add or reactivate each item in Inventory & COGS → Menu Items, then upload the CSV again. No rows have been posted.'},
     {label:'Unavailable Payment Types',column:'Payment Type',items:unique(badPayment)},
     {label:'Unavailable Categories',column:'Category',items:unique(badCategory)},
     {label:'Unavailable Income Accounts',column:'Income Account',items:unique(badIncome)},
@@ -6695,7 +6697,7 @@ async function validateSales(p){
     {label:'Invalid Sales Amounts',column:'CSV Row',items:unique(badAmount)}
   ];
   if(!receivable)errors.push({label:'Required Chart of Accounts entry missing',column:'Account',items:['Sales Receivable']});
-  return {errors,paymentMap,categoryMap,receivable};
+  return {errors,paymentMap,categoryMap,menuMap,receivable};
 }
 async function salesBatchKey(text,cid){
   const bytes=new TextEncoder().encode(cid+'\n'+text.replace(/\r\n/g,'\n'));
@@ -6707,13 +6709,14 @@ async function postSales(p,v,batchKey){
   const batchRows=p.rows.map((r,i)=>{
     const pay=clean(r[idx(p.headers,'Payment_Type')]),cat=clean(r[idx(p.headers,'Category')]),
           inc=clean(r[idx(p.headers,'Income_Account')]),date=salesCsvDate(r[idx(p.headers,'Date')]),
-          memo=clean(r[idx(p.headers,'Memo')]),item=clean(r[idx(p.headers,'Item')])||'Unspecified',
+          memo=clean(r[idx(p.headers,'Memo')]),item=clean(r[idx(p.headers,'Item')]),
           qty=num(r[idx(p.headers,'Quantity')]),amount=num(r[idx(p.headers,'Line_Revenue')]);
-    const payment=v.paymentMap.get(norm(pay)),category=v.categoryMap.get(norm(cat)),income=accountByName(inc,['Income']);
+    const payment=v.paymentMap.get(norm(pay)),category=v.categoryMap.get(norm(cat)),menuItem=v.menuMap.get(norm(item)),income=accountByName(inc,['Income']);
+    if(!menuItem?.is_active)throw Error('CSV row '+(i+2)+': Menu Item does not exist or is inactive: '+(item||'(blank)')+'. Register it first, then upload again.');
     if(!payment||!category||!income||!date||qty<=0||amount<=0)throw Error('Sales CSV row '+(i+2)+' has invalid sales data.');
     return {date,payment_type_id:payment.id,income_account_id:income.id,
       receivable_account_id:v.receivable.id,amount,memo:memo||null,
-      items:[{category_id:category.id,item_name:item,quantity:qty,line_revenue:amount}]};
+      items:[{category_id:category.id,item_name:menuItem.name,quantity:qty,line_revenue:amount}]};
   });
   setProgress(0,batchRows.length,'Posting entire sales batch securely…');
   const result=await rpc('fs_post_sales_batch',{p_company_id:cid,p_batch_key:batchKey,p_rows:batchRows});
@@ -7059,6 +7062,12 @@ async function handleFile(file){
 
   const reportTitle=`${activeKind==='bills'?'Supplier Bills':activeKind==='petty'?'Petty Cash':activeKind==='stock'?'Stock':'Sales'} CSV Error`;
   if((validation.errors||[]).some(e=>(e.items||[]).length)){
+    // Missing Menu Items always require manual registration followed by a fresh upload.
+    // Do not offer automatic setup creation or partial posting for these batches.
+    if(activeKind==='sales'&&(validation.errors||[]).some(g=>g.label==='Missing / Inactive Menu Items'&&g.items?.length)){
+      showErrors(reportTitle,validation.errors);
+      return;
+    }
     const added=await smartResolveMissing(validation);
     if(added){
       if(activeKind==='sales')validation=await validateSales(p);
