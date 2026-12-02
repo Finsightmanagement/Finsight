@@ -39,7 +39,7 @@ function rateForRow(row,records){
   const day=batch?$('.fsbb-date',row)?.value:$('#bDate')?.value;
   const rate=$(batch?'.fsbb-rate':'.line-rate',row);
   if(!rate||!supplier||!item||!day)return;
-  const match=lookup(records,supplier,item,day);
+  const match=lookup(records,supplier,item,'9999-12-31');
   // A suggestion, not a restriction: the input always remains editable.
   if(match){rate.value=String(match.rate);rate.dataset.fsSuggested='1';rate.title='Last posted cost from this supplier on '+match.date;}
   else {rate.value='';delete rate.dataset.fsSuggested;rate.removeAttribute('title');}
