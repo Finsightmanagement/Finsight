@@ -127,17 +127,37 @@ function restore(){
  state.active=null;state.page=null;
 }
 function orderInventoryMovement(holder){
- // Keep exactly one functional Inventory Movement button.
- const all=[...holder.querySelectorAll('button')];
+ // Inventory Movement belongs in the single lavender action row, directly
+ // after Opening Stock and before Semi-Finished Goods.
  const label=b=>(b.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
- const movement=all.filter(b=>label(b)==='inventory movement');
- const canonical=movement.find(b=>b.id==='inventoryMovementBtn')||movement[0];
- for(const button of movement){
-   if(button!==canonical)button.remove();
+ const buttons=[...holder.querySelectorAll('button')];
+ let movement=buttons.find(b=>b.id==='inventoryMovementBtn')||
+   buttons.find(b=>label(b)==='inventory movement');
+ if(!movement){
+   movement=document.createElement('button');
+   movement.type='button';
+   movement.className='btn';
+   movement.id='inventoryMovementBtn';
+   movement.textContent='Inventory Movement';
+   movement.addEventListener('click',()=>{
+     if(typeof window.finsightOpenInventoryMovement==='function')window.finsightOpenInventoryMovement();
+     else if(typeof window.toast==='function')window.toast('Inventory Movement is unavailable. Refresh this page.');
+   });
  }
- const closing=[...holder.querySelectorAll('button')].find(b=>label(b)==='closing stock');
- if(canonical&&closing&&canonical!==closing&&canonical.nextElementSibling!==closing){
-   closing.parentNode.insertBefore(canonical,closing);
+ for(const b of buttons){
+   if(b!==movement&&label(b)==='inventory movement')b.remove();
+ }
+ const opening=[...holder.querySelectorAll('button')].find(b=>label(b)==='opening stock');
+ const semi=[...holder.querySelectorAll('button')].find(b=>label(b)==='semi-finished goods');
+ const actions=opening?.parentElement||semi?.parentElement||
+   holder.querySelector('.cogs-actions')||holder.querySelector('.section-title > div:last-child');
+ if(!actions)return;
+ if(opening&&opening.parentElement===actions){
+   opening.after(movement);
+ }else if(semi&&semi.parentElement===actions){
+   actions.insertBefore(movement,semi);
+ }else{
+   actions.appendChild(movement);
  }
 }
 function cleanRepeatedHeaderActions(holder){
