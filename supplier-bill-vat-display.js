@@ -7,7 +7,9 @@ function breakdown(row){
  const batch=!!row.closest('#fsBillBatchRows');
  const qty=Number($(batch?'.fsbb-qty':'.line-qty',row)?.value||0);
  const rate=Number($(batch?'.fsbb-rate':'.line-rate',row)?.value||0);
- const vat=Number($(batch?'.fsbb-vat':'.line-vat',row)?.value||0);
+ const rawVat=Number($(batch?'.fsbb-vat':'.line-vat',row)?.value||0);
+ // Batch rows store 16% as 16; single-invoice rows store it as 0.16.
+ const vat=batch?rawVat:rawVat*100;
  const amount=Math.max(0,qty*rate);
  // In existing supplier bill form 'rate' is VAT-inclusive; only display derived amounts.
  const exclusive=vat>0?Math.round((amount/(1+vat/100)+Number.EPSILON)*100)/100:0;
