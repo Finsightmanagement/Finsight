@@ -896,7 +896,7 @@ async function submitAdminCancel(){
 }
 
 function kitchen(){
- const orders=S.orders.filter(x=>S.prepFilter==='served'?x.kitchen_status==='Served':x.status==='Cancelled'||x.status==='Open'&&x.kitchen_status!=='Served');
+ const orders=S.orders.filter(x=>S.prepFilter==='served'?x.kitchen_status==='Served'&&Number(x.cancelled_value||0)===0:x.status==='Cancelled'||Number(x.cancelled_value||0)>0||x.status==='Open'&&x.kitchen_status!=='Served');
  return `<div class="actions" style="margin-bottom:16px">${b('Active Orders',"S.prepFilter='active';render()",S.prepFilter==='active'?'primary':'')}${b('Served',"S.prepFilter='served';render()",S.prepFilter==='served'?'primary':'')}${b('Refresh',"go('kitchen')")}</div>
  <div class="order-grid">${orders.map(o=>{
  const cancelled=o.status==='Cancelled';
