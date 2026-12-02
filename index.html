@@ -8434,8 +8434,20 @@ new MutationObserver(()=>setTimeout(install,0)).observe(document.body,{childList
 <style id="finsight-v18593-stock-manager-css">
 .fs-stock-manager-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .fs-stock-manager-toolbar .input{min-width:240px;flex:1}
-.fs-stock-edit-grid{display:grid;grid-template-columns:1.5fr .8fr .8fr auto;gap:8px;align-items:end}
-@media(max-width:800px){.fs-stock-edit-grid{grid-template-columns:1fr}}
+.fs-stock-manager-toolbar{margin-bottom:14px}
+#fsStockWorkspace{display:grid;grid-template-columns:minmax(270px,.8fr) minmax(420px,1.2fr);gap:16px;align-items:start}
+#fsStockList{display:grid;gap:8px;max-height:58vh;overflow-y:auto;padding-right:6px}
+.fs-stock-card{border:1px solid var(--line,#e5e7eb);border-radius:11px;background:var(--card,#fff);padding:12px;cursor:pointer;overflow-wrap:anywhere}
+.fs-stock-card:hover{border-color:#bcb4f3}
+.fs-stock-card.active{border-color:#7963e9;background:var(--soft-primary,#f2efff)}
+.fs-stock-card b{display:block;margin-bottom:5px}
+.fs-stock-card small{display:block;font-size:12px;color:var(--muted,#667085);line-height:1.5}
+#fsStockEditor{min-width:0;min-height:270px}
+#fsStockEditor .fs-stock-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end}
+#fsStockEditor .field{min-width:0}
+#fsStockEditor .input{width:100%;max-width:100%;box-sizing:border-box}
+#fsStockSaveStatus{margin-right:auto;font-size:12px;color:var(--muted,#667085)}
+@media(max-width:850px){#fsStockWorkspace{grid-template-columns:1fr}#fsStockList{max-height:240px}#fsStockEditor .fs-stock-edit-grid{grid-template-columns:1fr}}
 </style>
 <script id="finsight-v18593-stock-manager">
 (function(){
@@ -8457,35 +8469,40 @@ new MutationObserver(()=>setTimeout(install,0)).observe(document.body,{childList
  window.openStockItemManagerV18593=async function(){
    try{
      let rows=await fetchItems();
-     openModal('Purchase / Recipe Items','',`<div class="fs-stock-manager-toolbar"><input class="input" id="fsStockSearch" placeholder="Search items"><button class="btn" id="fsStockSetupTemplate">Items CSV Template</button><button class="btn" id="fsStockSetupUpload">Upload Items CSV</button><button class="btn primary" id="fsStockNew">+ Add Item</button></div><div id="fsStockList"></div>`);
+     openModal('Purchase / Recipe Items','',`<div class="fs-stock-manager-toolbar"><input class="input" id="fsStockSearch" placeholder="Search purchase items"><select class="input" id="fsStockCategoryFilter" aria-label="Filter purchase items by category" style="flex:0 1 190px;min-width:160px"><option value="">All Categories</option></select><button class="btn" id="fsStockSetupTemplate">Items CSV Template</button><button class="btn" id="fsStockSetupUpload">Upload Items CSV</button><button class="btn primary" id="fsStockNew">+ Add Item</button></div><div id="fsStockWorkspace"><div id="fsStockList"></div><div id="fsStockEditor"><div class="empty-state">Select a purchase item or add a new one.</div></div></div>`);
      q('#fsStockSearch').value=stockManagerSearch;
+     let selectedStockId='',selectedCategory='';
+     const refreshCategories=()=>{
+       const filter=q('#fsStockCategoryFilter');if(!filter)return;
+       const previous=filter.value||selectedCategory;
+       filter.innerHTML='<option value="">All Categories</option>'+categories(rows).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+       filter.value=[...filter.options].some(o=>o.value===previous)?previous:'';
+       selectedCategory=filter.value;
+     };
+     refreshCategories();
      const render=()=>{
-       const term=norm(q('#fsStockSearch').value),show=rows.filter(x=>!term||(norm(x.name).includes(term)||norm(x.stock_take_category).includes(term)));
-       q('#fsStockList').innerHTML=show.length?show.map(x=>`<div class="manage-row" style="grid-template-columns:1fr auto"><div><b>${esc(x.name)}</b><div class="small-note">${esc(x.unit||'Unit')} · ${esc(x.stock_take_category||'Uncategorised')} · Unit Cost: ${x.unit_cost==null?'Not set':money(Number(x.unit_cost))} · Track Variance: ${x.track_variance===false?'No':'Yes'} · ${x.is_active===false?'Inactive':'Active'}</div></div><button class="mini-btn" data-stock-edit="${x.id}">Edit</button></div>`).join(''):'<div class="empty-state">No Purchase / Recipe Items.</div>';
-       qa('[data-stock-edit]').forEach(b=>b.onclick=()=>editor(rows.find(x=>x.id===b.dataset.stockEdit)));
+       const term=norm(q('#fsStockSearch').value),filter=q('#fsStockCategoryFilter')?.value||'',show=rows.filter(x=>(!term||norm(x.name).includes(term)||norm(x.stock_take_category).includes(term))&&(!filter||x.stock_take_category===filter));
+       const list=q('#fsStockList'),scroll=list.scrollTop;
+       list.innerHTML=show.length?show.map(x=>`<div class="fs-stock-card ${selectedStockId===x.id?'active':''}" data-stock-edit="${x.id}" role="button" tabindex="0"><b>${esc(x.name)}</b><small>${esc(x.unit||'Unit')} · ${esc(x.stock_take_category||'Uncategorised')} · Unit Cost: ${x.unit_cost==null?'Not set':money(Number(x.unit_cost))} · Track Variance: ${x.track_variance===false?'No':'Yes'} · ${x.is_active===false?'Inactive':'Active'}</small></div>`).join(''):'<div class="empty-state">No matching Purchase / Recipe Items.</div>';
+       list.scrollTop=scroll;
+       qa('[data-stock-edit]',list).forEach(b=>{
+         const choose=()=>editor(rows.find(x=>x.id===b.dataset.stockEdit));
+         b.onclick=choose;
+         b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose()}};
+       });
      };
      const editor=(item=null)=>{
        stockManagerSearch=q('#fsStockSearch')?.value||'';
-       openModal(item?'Edit Purchase / Recipe Item':'Add Purchase / Recipe Item','',`<div class="fs-stock-edit-grid">
+       selectedStockId=item?.id||'';
+       render();
+       q('#fsStockEditor').innerHTML=`<h3 style="margin:0 0 15px">${item?'Edit Purchase / Recipe Item':'Add Purchase / Recipe Item'}</h3><div class="fs-stock-edit-grid">
          <div class="field"><label>Item Name</label><input class="input" id="fsiName" value="${esc(item?.name||'')}"></div>
          <div class="field"><label>Unit</label><select class="input" id="fsiUnit">${unitOpts(item?.unit||'Pcs')}</select></div>
          <div class="field"><label>Stock Category</label><div class="inline-add"><select class="input" id="fsiCategory">${categoryOpts(rows,item?.stock_take_category||'')}</select><button class="btn" id="fsiQuickCategory" type="button">+ Add</button></div></div>
          <div class="field"><label>Unit Cost (Optional)</label><input class="input" id="fsiUnitCost" type="number" min="0" step="any" placeholder="Enter unit cost" value="${item?.unit_cost==null?'':esc(item.unit_cost)}"></div>
          <div class="field"><label>Track Variance</label><select class="input" id="fsiTrack"><option value="true" ${item?.track_variance!==false?'selected':''}>Yes</option><option value="false" ${item?.track_variance===false?'selected':''}>No</option></select></div>
          <div class="field"><label>Status</label><select class="input" id="fsiActive"><option value="true" ${item?.is_active!==false?'selected':''}>Active</option><option value="false" ${item?.is_active===false?'selected':''}>Inactive</option></select></div>
-       </div><div class="modal-actions"><button class="btn primary" id="fsiSave">Save</button></div>`);
-       // Return to the Purchase Items list when the editor is closed,
-       // including after the shared unsaved-changes confirmation.
-       // This observer is limited to the lifetime of this one editor.
-       const backdrop=document.getElementById('modalBackdrop');
-       if(backdrop){
-         const restoreList=new MutationObserver(()=>{
-           if(backdrop.classList.contains('show'))return;
-           restoreList.disconnect();
-           window.openStockItemManagerV18593();
-         });
-         restoreList.observe(backdrop,{attributes:true,attributeFilter:['class']});
-       }
+       </div><div class="modal-actions"><span id="fsStockSaveStatus" role="status"></span><button class="btn primary" id="fsiSave">Save Changes</button></div>`;
        q('#fsiQuickCategory').onclick=()=>{
          const value=prompt('New stock category name:');if(value===null)return;
          const cat=value.trim();if(!cat||cat.length>60)return toast('Enter a category (up to 60 characters).');
@@ -8525,10 +8542,16 @@ new MutationObserver(()=>setTimeout(install,0)).observe(document.body,{childList
               saved.is_active!==payload.is_active||String(saved.stock_take_category||'')!==category||!costMatches){
              throw new Error('Saved values could not be verified. Please reopen this item and check its details.');
            }
-           // No full application reload: the editor-close handler refreshes only this item list.
-           toast('Purchase / Recipe Item saved');closeModal();
+           // Refresh only the purchase-item list; preserve this modal, selection, filter and scroll.
+           rows=await fetchItems();
+           selectedStockId=id;
+           refreshCategories();
+           render();
+           const status=q('#fsStockSaveStatus');
+           if(status)status.textContent='Saved successfully';
+           toast('Purchase / Recipe Item saved');
          }catch(e){toast(e.message||String(e))}
-         finally{btn.disabled=false;btn.textContent='Save'}
+         finally{btn.disabled=false;btn.textContent='Save Changes'}
        };
      };
      q('#fsStockSetupTemplate').onclick=()=>{
@@ -8601,7 +8624,10 @@ new MutationObserver(()=>setTimeout(install,0)).observe(document.body,{childList
          }catch(e){toast(e.message||String(e))}
        };inp.click();
      };
-     q('#fsStockSearch').oninput=()=>{stockManagerSearch=q('#fsStockSearch').value;render()};q('#fsStockNew').onclick=()=>editor(null);render();
+     q('#fsStockSearch').oninput=()=>{stockManagerSearch=q('#fsStockSearch').value;render()};
+     q('#fsStockCategoryFilter').onchange=()=>{selectedCategory=q('#fsStockCategoryFilter').value;render()};
+     q('#fsStockNew').onclick=()=>editor(null);
+     render();
    }catch(e){toast(e.message||String(e))}
  };
 })();
