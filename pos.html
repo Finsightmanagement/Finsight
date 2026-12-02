@@ -857,7 +857,25 @@ function adminHistory(){
  <div class="order-grid">${orders.map(o=>{const full=o.status==='Cancelled';return `<div class="order-card" style="${full?'border:2px solid #dc2626;background:#fee2e2;color:#7f1d1d':''}"><div class="row"><strong>Order ${esc(formatOrderNumber(o.order_number))}</strong><span class="pill">${full?'ORDER CANCELLED':esc(o.status)}</span></div>
  <div class="hint">${esc(when(o.created_at))} · ${esc(o.order_type)} · ${esc(o.payment_status)}</div>
  <div style="margin:12px 0">${(o.items||[]).map(l=>`<div style="padding:5px 7px;${Number(l.cancelled_quantity||0)>0?'background:#fee2e2;color:#991b1b;border-radius:5px':''}">${Number(l.quantity)} × ${esc(l.name)}${Number(l.cancelled_quantity||0)>0?' · CANCELLED '+Number(l.cancelled_quantity):''}</div>`).join('')}</div>
- <div class="row"><strong>Original ${money(o.total)} · Cancelled ${money(o.cancelled_value||0)}</strong>${!full?b('Cancel Items / Order',`S.adminCancelId='${esc(o.id)}';render()`,'small'):''}</div></div>`}).join('')||'<div class="card">No orders found.</div>'}</div>`;
+ <div class="row"><strong>Original ${money(o.total)} · Cancelled ${money(o.cancelled_value||0)} · Refunded ${money(o.refunded_value||0)}</strong><div class="actions">${!full?b('Cancel Items / Order',`S.adminCancelId='${esc(o.id)}';render()`,'small'):''}${Math.min(Number(o.cancelled_value||0)-Number(o.refunded_value||0),Number(o.confirmed_payments||0)-Number(o.refunded_value||0))>0.005?b('Record Customer Refund',`recordAdminRefund('${esc(o.id)}')`,'small'):''}</div></div></div>`}).join('')||'<div class="card">No orders found.</div>'}</div>`;
+}
+async function recordAdminRefund(id){
+ const order=S.adminOrders.find(o=>o.id===id);if(!order||S.busy)return;
+ const pending=Math.min(Number(order.cancelled_value||0)-Number(order.refunded_value||0),Number(order.confirmed_payments||0)-Number(order.refunded_value||0));
+ if(pending<=0)return show('There is no pending customer refund.','error');
+ const input=prompt('Customer refund actually paid? Enter amount returned (maximum KSh '+pending.toFixed(2)+'):',pending.toFixed(2));
+ if(input===null)return;
+ const amount=Number(input);
+ if(!Number.isFinite(amount)||amount<=0||amount>pending||Math.round(amount*100)!==amount*100)return show('Enter a valid refund amount.','error');
+ const method=prompt('Refund payment method (Cash, M-Pesa, Bank, etc.):','Cash');if(!method?.trim())return;
+ const reference=prompt('Refund payment reference / confirmation (optional):','');if(reference===null)return;
+ if(!confirm('Confirm you have ACTUALLY returned KSh '+amount.toFixed(2)+' to this customer? This records a manual refund; it does not send money automatically.'))return;
+ S.busy=true;
+ try{
+  await rpc('pos_admin_record_manual_refund',arg({p_order:id,p_amount:amount,p_method:method.trim(),p_reference:reference.trim()||null}));
+  await loadAdminOrders();stamp('adminHistory');show('Customer refund recorded successfully.');
+ }catch(e){show('Refund not recorded: '+e.message,'error')}
+ finally{S.busy=false}
 }
 async function submitAdminCancel(){
  const order=S.adminOrders.find(x=>x.id===S.adminCancelId);if(!order||S.busy)return;
