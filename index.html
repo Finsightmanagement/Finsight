@@ -8503,7 +8503,7 @@ new MutationObserver(()=>setTimeout(install,0)).observe(document.body,{childList
          const btn=q('#fsiSave');btn.disabled=true;btn.textContent='Saving…';
          try{
            let r;
-           if(item)r=await sb.from('stock_items').update(payload).eq('company_id',cid).eq('id',item.id);
+           if(item)r=await sb.from('stock_items').update(payload).eq('company_id',cid).eq('id',item.id).select('id').single();
            else r=await sb.from('stock_items').insert({company_id:cid,...payload}).select('id').single();
            if(r.error)throw r.error;
            const id=item?.id||r.data?.id;
@@ -8515,6 +8515,15 @@ new MutationObserver(()=>setTimeout(install,0)).observe(document.body,{childList
            if(!item || (item.unit_cost==null?null:Number(item.unit_cost))!==newCost){
              const costSave=await sb.rpc('stock_take_set_unit_cost',{p_company:cid,p_item:id,p_unit_cost:newCost});
              if(costSave.error)throw new Error('Item saved, but Unit Cost could not be saved: '+costSave.error.message);
+           }
+           // Verify that every edit was actually persisted before closing this editor.
+           const check=await sb.from('stock_items').select('name,unit,track_variance,is_active,stock_take_category,unit_cost').eq('company_id',cid).eq('id',id).single();
+           if(check.error)throw check.error;
+           const saved=check.data||{};
+           const costMatches=(saved.unit_cost==null&&newCost===null)||(saved.unit_cost!=null&&newCost!==null&&Math.abs(Number(saved.unit_cost)-newCost)<0.000001);
+           if(saved.name!==name||saved.unit!==payload.unit||saved.track_variance!==payload.track_variance||
+              saved.is_active!==payload.is_active||String(saved.stock_take_category||'')!==category||!costMatches){
+             throw new Error('Saved values could not be verified. Please reopen this item and check its details.');
            }
            // No full application reload: the editor-close handler refreshes only this item list.
            toast('Purchase / Recipe Item saved');closeModal();
