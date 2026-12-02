@@ -128,8 +128,24 @@ const validCache=(name)=>Date.now()-(CACHE.times[name]||0)<(TTL[name]||30000);
 const stamp=(name)=>{CACHE.times[name]=Date.now()};
 const clearCache=()=>{CACHE.times=Object.create(null);CACHE.inflight.clear();CACHE.epoch++};
 const arg=(extra={})=>({p_company:S.ws.company_id,p_outlet:S.ws.outlet_id,p_token:S.token,...extra});
-function show(text,kind='ok'){S.notice=String(text||'');S.noticeType=kind;render()}
-function dismissPosNotice(){S.notice='';render()}
+let posNoticeTimer=null;
+function dismissPosNotice(){
+ clearTimeout(posNoticeTimer);posNoticeTimer=null;
+ S.notice='';
+ root.querySelectorAll('.pos-notice-toast,.authpanel > .notice').forEach(el=>el.remove());
+}
+function show(text,kind='ok'){
+ clearTimeout(posNoticeTimer);
+ S.notice=String(text||'');S.noticeType=kind;
+ render();
+ if(S.notice){
+  posNoticeTimer=setTimeout(()=>{
+   posNoticeTimer=null;
+   S.notice='';
+   root.querySelectorAll('.pos-notice-toast,.authpanel > .notice').forEach(el=>el.remove());
+  },3000);
+ }
+}
 function notice(){return S.notice?`<div class="notice ${S.noticeType==='error'?'error':''} ${S.role&&S.token?'pos-notice-toast':''}" role="${S.noticeType==='error'?'alert':'status'}"><span>${esc(S.notice)}</span>${S.role&&S.token?'<button type="button" class="pos-notice-close" aria-label="Dismiss notification" onclick="dismissPosNotice()">×</button>':''}</div>`:''}
 async function rpc(name,payload={}){const {data,error}=await S.db.rpc(name,payload);if(error)throw new Error(error.message);return data}
 function buttonBusy(){return S.busy?' disabled':''}
