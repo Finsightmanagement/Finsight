@@ -74,9 +74,9 @@ document.addEventListener('click',e=>{
   const single=!!e.target.closest('#addBillLine');
   if(!batch&&!single)return;
   const selector=batch?'#fsBillBatchRows tr':'#billLines tr';
-  const previous=$(selector).length;
+  const previous=$$(selector).length;
   setTimeout(()=>{
-    const rows=$(selector);
+    const rows=$$(selector);
     // Only prefill newly added lines; never overwrite manually adjusted existing rates.
     for(const row of rows.slice(previous)){
       if(batch?$('.fsbb-group',row)?.value==='Purchase Item':$('.line-group',row)?.value==='Purchase Item')
