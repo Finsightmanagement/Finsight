@@ -3556,16 +3556,20 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
   }
   // Load Sales and Supplier Bill records with company-scoped keyset pagination.
   // Avoid incomplete registers and balances when Supabase returns only one page.
-  async function q(table,orderCol=null){
+  // Reuse the last complete company snapshot for unchanged tables after routine postings.
+  const cloudRows=new Map();
+  let cloudRowsCompany=null;
+  async function q(table,orderCol=null,changedTables=null){
+    if(changedTables&&!changedTables.has(table)&&cloudRows.has(table))return cloudRows.get(table);
     const pagedFinancialRows=['sales','sale_items','sales_receipts','supplier_bills','supplier_bill_lines','supplier_bill_payments'].includes(table);
     if(!pagedFinancialRows){
       let req=sb.from(table).select('*');if(orderCol)req=req.order(orderCol,{ascending:true});
       const {data,error}=await req;
       if(error)throw new Error('Unable to load '+table+': '+error.message);
-      return data||[];
+      const rows=data||[];cloudRows.set(table,rows);return rows;
     }
     const all=[];
-    let lastId=null, pageSize=200;
+    let lastId=null, pageSize=750;
     for(;;){
       let page=null;
       // Retry slow pages with fewer records, but never display incomplete financial totals.
@@ -3586,15 +3590,19 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
       if(page.length<pageSize)break;
     }
     if(orderCol)all.sort((a,b)=>String(a[orderCol]||'').localeCompare(String(b[orderCol]||'')));
-    return all;
+    cloudRows.set(table,all);return all;
   }
-  async function loadCloudState(){
-    setStatus('Loading cloud data…');
+  async function loadCloudState(options){
+    const selected=Array.isArray(options?.tables)&&options.tables.length?new Set(options.tables):null;
+    if(!selected)setStatus('Loading cloud data…');
     const {data:{user},error:userErr}=await sb.auth.getUser(); if(userErr||!user)throw userErr||new Error('No signed-in user');
     const {data:profile,error:profileErr}=await sb.from('profiles').select('id,company_id,full_name,role').eq('id',user.id).single(); if(profileErr||!profile)throw profileErr||new Error('FinSight profile not found');
     const {data:memberships,error:membershipErr}=await sb.from('company_memberships').select('company_id,role,is_active').eq('user_id',user.id).eq('is_active',true); if(membershipErr)throw membershipErr;
     const membership=(memberships||[])[0]; if(!membership)throw new Error('No active FinSight company membership found');
     const cid=membership.company_id;
+    if(cloudRowsCompany!==cid){cloudRows.clear();cloudRowsCompany=cid;}
+    const requiredTables=['accounts','payment_types','sales_categories','suppliers','stock_items','sales','sale_items','sales_receipts','supplier_bills','supplier_bill_lines','supplier_bill_payments','fs_supplier_bank_credits','cheques','cheque_lines','fund_transfers','fund_deposits','opening_stock','closing_stock','petty_cash_transactions'];
+    const scopedTables=selected&&requiredTables.every(t=>cloudRows.has(t))?selected:null;
     const {data:company,error:companyErr}=await sb.from('companies').select('id,name').eq('id',cid).single(); if(companyErr||!company)throw companyErr||new Error('FinSight company not found');
     const access={...profile,company_id:cid,role:membership.role,company_name:company.name};
     window.finsightOnline.profile=access;window.finsightOnline.companyId=cid;window.finsightOnline.company=company;window.finsightOnline.role=membership.role;
@@ -3612,8 +3620,9 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
       return;
     }
     setupUsersRoles(access);
+    const read=(table,order)=>q(table,order,scopedTables);
     const [accounts,paymentTypes,categories,suppliers,stockItems,sales,saleItems,receipts,bills,billLines,billPayments,supplierBankCredits,cheques,chequeLines,transfers,deposits,opening,closing,pettyTx]=await Promise.all([
-      q('accounts','name'),q('payment_types','name'),q('sales_categories','name'),q('suppliers','name'),q('stock_items','name'),q('sales','sale_date'),q('sale_items'),q('sales_receipts','receipt_date'),q('supplier_bills','bill_date'),q('supplier_bill_lines'),q('supplier_bill_payments','payment_date'),q('fs_supplier_bank_credits','payment_date'),q('cheques'),q('cheque_lines'),q('fund_transfers'),q('fund_deposits'),q('opening_stock','stock_date'),q('closing_stock','stock_date'),q('petty_cash_transactions','transaction_date')]);
+      read('accounts','name'),read('payment_types','name'),read('sales_categories','name'),read('suppliers','name'),read('stock_items','name'),read('sales','sale_date'),read('sale_items'),read('sales_receipts','receipt_date'),read('supplier_bills','bill_date'),read('supplier_bill_lines'),read('supplier_bill_payments','payment_date'),read('fs_supplier_bank_credits','payment_date'),read('cheques'),read('cheque_lines'),read('fund_transfers'),read('fund_deposits'),read('opening_stock','stock_date'),read('closing_stock','stock_date'),read('petty_cash_transactions','transaction_date')]);
     const mine=rows=>rows.filter(r=>!r.company_id||r.company_id===cid),A=mine(accounts),PT=mine(paymentTypes),CAT=mine(categories),SUP=mine(suppliers),SI=mine(stockItems);
     const ptName=id=>PT.find(x=>x.id===id)?.name||'', catName=id=>CAT.find(x=>x.id===id)?.name||'Uncategorised', supplierName=id=>SUP.find(x=>x.id===id)?.name||'', stockName=id=>SI.find(x=>x.id===id)?.name||'';
     const saleItemsBySale=new Map();
@@ -3636,7 +3645,7 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
     rebuildDashboardSummary();renderAll();
     document.body.classList.remove('online-loading');gate.classList.add('hidden');setStatus((profile.full_name||user.email||'FinSight user')+' · '+company.name+' · '+String(membership.role||'user').replace(/(^|_)([a-z])/g,(_,a,b)=>(a?' ':'')+b.toUpperCase()),'ok');
     const reset=document.getElementById('resetTestDataBtn');if(reset){reset.textContent='Reset Data (disabled online)';reset.onclick=()=>toast('Online reset is disabled for safety.')}
-    try{document.dispatchEvent(new CustomEvent('finsight:cloud-state-loaded',{detail:{companyId:cid,role:membership.role}}));}catch(_){}
+    try{document.dispatchEvent(new CustomEvent('finsight:cloud-state-loaded',{detail:{companyId:cid,role:membership.role,changedTables:scopedTables?[...scopedTables]:null}}));}catch(_){}
   }
   window.finsightReloadCloudState=loadCloudState;
   async function signIn(){errEl.textContent='';loginBtn.disabled=true;loginBtn.textContent='Signing in…';try{const email=emailEl.value.trim(),password=passEl.value;if(!email||!password)throw new Error('Enter your email and password.');const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await loadCloudState()}catch(e){fail(e.message||String(e))}finally{loginBtn.disabled=false;loginBtn.textContent='Sign In'}}
@@ -3739,7 +3748,7 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
           });
           if(error)throw error;
           closeModal();
-          if(typeof window.finsightReloadCloudState==='function') await window.finsightReloadCloudState();
+          if(typeof window.finsightReloadCloudState==='function') await window.finsightReloadCloudState({tables:['sales','sale_items','sales_receipts']});
           toast('Sales posted online');
         }catch(e){
           console.error('[FinSight Phase 2A] Sales posting failed',e);
@@ -3866,7 +3875,7 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
           posted+=r.amount;
         }
         closeModal();
-        if(typeof window.finsightReloadCloudState==='function'){try{await window.finsightReloadCloudState()}catch(refreshError){console.error('[FinSight] Batch posted; refresh failed',refreshError);toast('Invoices posted. Refresh to update the list.')}}
+        if(typeof window.finsightReloadCloudState==='function'){try{await window.finsightReloadCloudState({tables:['sales_receipts']})}catch(refreshError){console.error('[FinSight] Batch posted; refresh failed',refreshError);toast('Invoices posted. Refresh to update the list.')}}
         toast(`Collections posted online · ${money(posted)}`);
       }catch(e){
         console.error('[FinSight Phase 2B] Collection posting failed',e);
@@ -4098,7 +4107,7 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
           if(error)throw error;
           closeModal();
           toast('Supplier bill posted online');
-          if(typeof window.finsightReloadCloudState==='function'){try{await window.finsightReloadCloudState()}catch(refreshError){console.error('[FinSight] Supplier Bill posted, refresh failed',refreshError);toast('Bill posted. Refresh the page to view updated records.')}}
+          if(typeof window.finsightReloadCloudState==='function'){try{await window.finsightReloadCloudState({tables:['supplier_bills','supplier_bill_lines']})}catch(refreshError){console.error('[FinSight] Supplier Bill posted, refresh failed',refreshError);toast('Bill posted. Refresh the page to view updated records.')}}
         }catch(e){
           console.error('[FinSight Phase 2C] Supplier bill posting failed',e);
           toast(e?.message||'Unable to post supplier bill online.');
@@ -4165,7 +4174,7 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
           });
           if(error)throw error;
           closeModal();
-          if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState();
+          if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState({tables:['supplier_bill_payments','fs_supplier_bank_credits']});
           toast('Supplier bill payment posted online');
         }catch(e){
           console.error('[FinSight Phase 2C.2] Supplier bill payment failed',e);
@@ -4279,7 +4288,7 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
           });
           if(error)throw error;
           closeModal();
-          if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState();
+          if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState({tables:['cheques','cheque_lines','supplier_bill_payments','fs_supplier_bank_credits','supplier_bills']});
           toast('Cheque posted');
         }catch(e){
           console.error('[FinSight Phase 2D] Write Cheque failed',e);
@@ -4346,7 +4355,7 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
           });
           if(error)throw error;
           closeModal();
-          if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState();
+          if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState({tables:['fund_transfers']});
           // The legacy Fund Transfer table has its own renderer outside renderAll().
           // Re-trigger the current page after cloud reload so the newly posted transfer appears immediately.
           const fundTransferNav=document.querySelector('.nav-item[data-page="fund-transfer"]');
@@ -4424,7 +4433,7 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
           });
           if(error)throw error;
           closeModal();
-          if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState();
+          if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState({tables:['fund_deposits']});
           const nav=document.querySelector('.nav-item[data-page="fund-deposit"]');
           if(nav)nav.click();
           toast('Fund deposit posted online');
@@ -4493,7 +4502,7 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
           });
           if(error)throw error;
           closeModal();
-          if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState();
+          if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState({tables:['petty_cash_transactions']});
           const nav=document.querySelector('.nav-item[data-page="petty"]'); if(nav)nav.click();
           if(typeof window.renderPettyCash==='function')window.renderPettyCash();
           toast('Petty cash expense posted online');
@@ -9551,7 +9560,7 @@ function payBills(selectedBill){
     if(error)throw error;posted++;
    }
    status.textContent=`${posted} payment(s) posted successfully.`;
-   if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState();
+   if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState({tables:['supplier_bill_payments','fs_supplier_bank_credits']});
    btn.remove();
    const actions=el('fsPayCompletionActions')||document.createElement('div');
    actions.id='fsPayCompletionActions';actions.className='modal-actions';
@@ -9563,7 +9572,7 @@ function payBills(selectedBill){
    el('fsPayMore').onclick=()=>payBills(null);
   }catch(e){
    status.textContent=`${posted} of ${selected.length} payments posted. Remaining invoices were not submitted. Refresh supplier balances before retrying. ${e.message||e}`;
-   if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState().catch(()=>{});
+   if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState({tables:['supplier_bill_payments','fs_supplier_bank_credits']}).catch(()=>{});
    btn.disabled=true;toast('Payment batch incomplete; review posted payments');
   }finally{paymentBusy=false}
  };
@@ -9840,7 +9849,7 @@ document.addEventListener('finsight:cloud-state-loaded',boot);if(document.readyS
     if(error)throw error;
     closeModal();
     toast((data?.length||invoices.length)+' supplier invoices posted');
-    if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState();
+    if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState({tables:['supplier_bills','supplier_bill_lines']});
    }catch(err){status.textContent='Batch posting failed: '+(err.message||err)}
    finally{post.disabled=false;post.textContent='Post Batch Bills'}
   };
