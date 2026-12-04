@@ -85,15 +85,16 @@ document.addEventListener('click',e=>{
   },0);
 },true);
 
-function priceGrid(asOf){
-  const items=(appState()?.stockItems||[]).filter(x=>x.is_active!==false);
-  const suppliers=[...new Set(history().filter(x=>x.date<=asOf).map(x=>x.supplier))];
-  // Display the supplier's original name from the supplier master, if available.
+function priceGrid(asOf,selectedItem){
+  const records=history();
+  const items=(appState()?.stockItems||[]).filter(x=>x.is_active!==false&&norm(x.name)===norm(selectedItem));
+  // Only suppliers with an actual positive, posted price for the chosen item
+  // on or before the selected date may appear in the report.
+  const suppliers=[...new Set(records.filter(x=>x.date<=asOf&&x.item===norm(selectedItem)).map(x=>x.supplier))];
   const names=(appState()?.suppliers||[]);
   const label=s=>names.find(n=>norm(n)===s)||s;
-  const records=history();
-  return {suppliers: suppliers.map(s=>({key:s,label:label(s)})).sort((a,b)=>a.label.localeCompare(b.label)),
-    items:items.slice().sort((a,b)=>a.name.localeCompare(b.name)),records};
+  return {suppliers:suppliers.map(s=>({key:s,label:label(s)})).sort((a,b)=>a.label.localeCompare(b.label)),
+    items,records};
 }
 function priceTable(grid,asOf){
   const {items,suppliers,records}=grid;
@@ -129,11 +130,19 @@ function openPrices(){
   dialog.innerHTML='<div style="display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:15px"><h2 style="margin:0">'+escape(title)+'</h2><button type="button" class="btn" id="fsPriceClose">Close</button></div>'+body;
   $('#fsPriceClose').onclick=()=>dialog.close();dialog.showModal();
  };
- showModal('Supplier Price List','<div class="toolbar" style="display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div class="field"><label>As at</label><input class="input" type="date" id="fsPriceAsAt" value="'+currentDate()+'"></div><button class="btn" id="fsPriceCsv">Export Excel / CSV</button><button class="btn" id="fsPricePdf">Export PDF</button></div><div id="fsPriceView" style="max-height:65vh;overflow:auto"></div>');
- const date=$('#fsPriceAsAt'),view=$('#fsPriceView');
- const render=()=>{const asOf=date.value||currentDate(),grid=priceGrid(asOf);view.innerHTML=grid.suppliers.length?priceTable(grid,asOf):'<div class="empty-state">No supplier purchase prices recorded on or before this date.</div>';return grid};
- date.onchange=render;$('#fsPriceCsv').onclick=()=>saveCSV(render(),date.value);
- $('#fsPricePdf').onclick=()=>printPrices(render(),date.value);render();
+ const purchaseItems=(appState()?.stockItems||[]).filter(x=>x.is_active!==false).slice().sort((a,b)=>a.name.localeCompare(b.name));
+ showModal('Supplier Price List','<div class="toolbar" style="display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div class="field"><label>As at</label><input class="input" type="date" id="fsPriceAsAt" value="'+currentDate()+'"></div><div class="field"><label>Purchase Item</label><select class="input" id="fsPriceItem"><option value="">Select purchase item</option>'+purchaseItems.map(x=>'<option value="'+escape(x.name)+'">'+escape(x.name)+'</option>').join('')+'</select></div><button class="btn" id="fsPriceCsv">Export Excel / CSV</button><button class="btn" id="fsPricePdf">Export PDF</button></div><div id="fsPriceView" style="max-height:65vh;overflow:auto"></div>');
+ const date=$('#fsPriceAsAt'),item=$('#fsPriceItem'),view=$('#fsPriceView');
+ const render=()=>{
+  if(!item.value){view.innerHTML='<div class="empty-state">Please select a purchase item.</div>';return null;}
+  const asOf=date.value||currentDate(),grid=priceGrid(asOf,item.value);
+  view.innerHTML=grid.suppliers.length?priceTable(grid,asOf):'<div class="empty-state">No supplier price recorded for this item on or before the selected date.</div>';
+  return grid;
+ };
+ date.onchange=render;item.onchange=render;
+ $('#fsPriceCsv').onclick=()=>{const grid=render();if(grid&&grid.suppliers.length)saveCSV(grid,date.value||currentDate());};
+ $('#fsPricePdf').onclick=()=>{const grid=render();if(grid&&grid.suppliers.length)printPrices(grid,date.value||currentDate());};
+ render();
 }
 window.finsightOpenSupplierPriceList=openPrices;
 function attachButton(){
