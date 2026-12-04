@@ -194,3 +194,70 @@ body.fs-workspace-ready[data-fs-active-section="inventory"] .app>.main>.topbar .
  min-height:0!important;
  align-self:start!important;
 }
+
+
+/* Consistent professional form chrome — presentation only.
+   Existing draggable handle, buttons, form content and event handlers stay in place. */
+#appModal{
+ border:1px solid #ded6f3!important;
+ background:#fff!important;
+ border-radius:18px!important;
+ box-shadow:0 24px 64px rgba(48,37,97,.20)!important;
+ padding:0 22px 22px!important;
+}
+#appModal > #modalDragHandle{
+ position:sticky;top:0;z-index:12;
+ display:flex!important;align-items:center!important;justify-content:space-between!important;
+ flex-wrap:wrap;gap:12px!important;
+ margin:0 -22px 18px!important;
+ padding:18px 22px!important;
+ border-bottom:1px solid #ded5f5;
+ border-radius:17px 17px 0 0;
+ background:linear-gradient(110deg,#faf9ff 0%,#f1edff 60%,#eae4fc 100%);
+ box-shadow:0 3px 12px rgba(70,48,128,.055);
+}
+#appModal #modalDragHandle > div:first-child{min-width:0;flex:1 1 220px}
+#appModal #modalTitle{
+ margin:0!important;
+ color:#2c2358!important;
+ font-size:19px!important;
+ font-weight:750!important;
+ line-height:1.35!important;
+ letter-spacing:-.025em!important;
+}
+#appModal #modalSub{
+ margin:4px 0 0!important;
+ color:#71698b!important;
+ font-size:11px!important;
+ line-height:1.4!important;
+}
+#appModal #closeModalBtn{
+ margin:0!important;flex-shrink:0;
+ background:#fff!important;
+ color:#4b3a83!important;
+ border:1px solid #d7cef4!important;
+ border-radius:10px!important;
+ font-weight:650!important;
+ box-shadow:0 2px 5px rgba(49,30,98,.045)!important;
+}
+#appModal #modalBody{min-width:0}
+#appModal #modalBody > .modal-actions,
+#appModal #modalBody .modal-actions{
+ display:flex;align-items:center;justify-content:flex-end;
+ flex-wrap:wrap;gap:8px;
+}
+#appModal #modalBody > div:first-child:has(> button),
+#appModal #modalBody > div:first-child:has(> .btn){
+ flex-wrap:wrap;align-items:center;gap:8px;
+}
+#appModal #modalBody .btn{
+ border-radius:10px;
+}
+@media(max-width:700px){
+ #appModal{padding:0 14px 16px!important}
+ #appModal > #modalDragHandle{margin:0 -14px 14px!important;padding:13px 14px!important}
+ #appModal #modalTitle{font-size:17px!important}
+}
+@media print{
+ #appModal > #modalDragHandle{position:static!important;box-shadow:none!important}
+}
