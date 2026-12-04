@@ -135,6 +135,7 @@ function openPrices(){
  date.onchange=render;$('#fsPriceCsv').onclick=()=>saveCSV(render(),date.value);
  $('#fsPricePdf').onclick=()=>printPrices(render(),date.value);render();
 }
+window.finsightOpenSupplierPriceList=openPrices;
 function attachButton(){
  if($('#fsSupplierPriceListBtn'))return;
  // The Inventory section is re-rendered after login and company changes.
