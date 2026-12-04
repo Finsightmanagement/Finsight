@@ -261,3 +261,20 @@ body.fs-workspace-ready[data-fs-active-section="inventory"] .app>.main>.topbar .
 @media print{
  #appModal > #modalDragHandle{position:static!important;box-shadow:none!important}
 }
+
+
+/* Stable Inventory action toolbar, separate from Inventory Reconciliations report title. */
+.fs-ui-header-controls > #fs-ui-inventory-actions{
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;
+ flex-wrap:wrap!important;gap:8px!important;width:100%!important;
+ padding:0!important;margin:0!important;border:0!important;background:transparent!important;
+}
+#fs-ui-inventory-actions > button{
+ flex-shrink:0;white-space:nowrap;border-radius:11px!important;
+ border:1px solid #ddd5f4!important;background:#f8f6ff!important;
+ color:#45357b!important;padding:9px 12px!important;font-weight:650!important;
+}
+#fs-ui-inventory-actions > button:hover,
+#fs-ui-inventory-actions > button:focus-visible{
+ background:#e9e3fa!important;border-color:#c8b8ed!important;
+}
