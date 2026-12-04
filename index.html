@@ -3622,7 +3622,7 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
     setupUsersRoles(access);
     const read=(table,order)=>q(table,order,scopedTables);
     const [accounts,paymentTypes,categories,suppliers,stockItems,sales,saleItems,receipts,bills,billLines,billPayments,supplierBankCredits,cheques,chequeLines,transfers,deposits,opening,closing,pettyTx]=await Promise.all([
-      read('accounts','name'),read('payment_types','name'),read('sales_categories','name'),read('suppliers','name'),read('stock_items','name'),read('sales','sale_date'),read('sale_items'),read('sales_receipts','receipt_date'),read('supplier_bills','bill_date'),read('supplier_bill_lines'),read('supplier_bill_payments','payment_date'),read('fs_supplier_bank_credits','payment_date'),read('cheques'),read('cheque_lines'),read('fund_transfers'),read('fund_deposits'),read('opening_stock','stock_date'),read('closing_stock','stock_date'),read('petty_cash_transactions','transaction_date')]);
+      read('accounts','name'),read('payment_types','name'),read('sales_categories','name'),read('suppliers','name'),read('stock_items','name'),read('sales','sale_date'),read('sale_items'),read('sales_receipts','receipt_date'),read('supplier_bills','bill_date'),read('supplier_bill_lines'),read('supplier_bill_payments','payment_date'),read('fs_supplier_bank_credits','payment_date'),read('cheques'),read('cheque_lines'),read('fund_transfers'),read('fund_deposits'),read('opening_stock','stock_date'),read('closing_stock','stock_date'),read('petty_cash_transactions','transaction_date')]).catch(error=>{cloudRows.clear();throw error;});
     const mine=rows=>rows.filter(r=>!r.company_id||r.company_id===cid),A=mine(accounts),PT=mine(paymentTypes),CAT=mine(categories),SUP=mine(suppliers),SI=mine(stockItems);
     const ptName=id=>PT.find(x=>x.id===id)?.name||'', catName=id=>CAT.find(x=>x.id===id)?.name||'Uncategorised', supplierName=id=>SUP.find(x=>x.id===id)?.name||'', stockName=id=>SI.find(x=>x.id===id)?.name||'';
     const saleItemsBySale=new Map();
@@ -3647,7 +3647,14 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
     const reset=document.getElementById('resetTestDataBtn');if(reset){reset.textContent='Reset Data (disabled online)';reset.onclick=()=>toast('Online reset is disabled for safety.')}
     try{document.dispatchEvent(new CustomEvent('finsight:cloud-state-loaded',{detail:{companyId:cid,role:membership.role,changedTables:scopedTables?[...scopedTables]:null}}));}catch(_){}
   }
-  window.finsightReloadCloudState=loadCloudState;
+  // Serialize post-save refreshes so overlapping saves cannot render older
+  // snapshots over newer results. A failed refresh must not block later saves.
+  let cloudRefreshQueue=Promise.resolve();
+  window.finsightReloadCloudState=function(options){
+    const task=cloudRefreshQueue.then(()=>loadCloudState(options));
+    cloudRefreshQueue=task.catch(()=>{cloudRows.clear();});
+    return task;
+  };
   async function signIn(){errEl.textContent='';loginBtn.disabled=true;loginBtn.textContent='Signing in…';try{const email=emailEl.value.trim(),password=passEl.value;if(!email||!password)throw new Error('Enter your email and password.');const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await loadCloudState()}catch(e){fail(e.message||String(e))}finally{loginBtn.disabled=false;loginBtn.textContent='Sign In'}}
   loginBtn.addEventListener('click',signIn);passEl.addEventListener('keydown',e=>{if(e.key==='Enter')signIn()});signoutBtn.addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
   if(window.finsightPasswordRecovery)window.finsightPasswordRecovery.attach(sb,gate);
