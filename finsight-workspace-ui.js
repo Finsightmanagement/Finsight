@@ -220,8 +220,8 @@ function arrange(){
        const target=currentTitle.querySelector('.cogs-actions')||currentTitle.lastElementChild;
        const buttonLabel=b=>(b.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
        if(target){
-         const available=new Set($('button',currentTitle).map(buttonLabel));
-         for(const button of $('button',record.el)){
+         const available=new Set($$('button',currentTitle).map(buttonLabel));
+         for(const button of $$('button',record.el)){
            const label=buttonLabel(button);
            if(!label||available.has(label))continue;
            target.appendChild(button);
