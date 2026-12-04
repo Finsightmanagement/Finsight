@@ -92,7 +92,7 @@ function nav(){
 const sectionCandidates=page=>{
  const result=[];
  const title=$(':scope > .section-title',page);
- if(title)result.push(title);
+ if(title&&page.id!=='inventory')result.push(title);
  const toolbar=$(':scope > .toolbar',page);
  if(toolbar&&toolbar.querySelector('button,select,input'))result.push(toolbar);
  for(const sel of [':scope > .report-tabs',':scope > .sr-toolbar',':scope > .recon-tabs',':scope > .stock-tabs',':scope > .tabs']){
@@ -126,38 +126,45 @@ function restore(){
  state.active?.holder?.remove();
  state.active=null;state.page=null;
 }
-function orderInventoryMovement(holder){
- // Inventory Movement belongs in the single lavender action row, directly
- // after Opening Stock and before Semi-Finished Goods.
- const label=b=>(b.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
- const buttons=[...holder.querySelectorAll('button')];
- let movement=buttons.find(b=>b.id==='inventoryMovementBtn')||
-   buttons.find(b=>label(b)==='inventory movement');
- if(!movement){
-   movement=document.createElement('button');
-   movement.type='button';
-   movement.className='btn';
-   movement.id='inventoryMovementBtn';
-   movement.textContent='Inventory Movement';
-   movement.addEventListener('click',()=>{
-     if(typeof window.finsightOpenInventoryMovement==='function')window.finsightOpenInventoryMovement();
-     else if(typeof window.toast==='function')window.toast('Inventory Movement is unavailable. Refresh this page.');
-   });
+function ensureInventoryActions(section,holder){
+ // The COGS renderer replaces #inventory.innerHTML. Keep one persistent action
+ // row OUTSIDE that renderer and retain existing controls when available.
+ let actions=holder.querySelector('#fs-ui-inventory-actions');
+ if(!actions){
+   actions=document.createElement('div');
+   actions.id='fs-ui-inventory-actions';
+   actions.className='cogs-actions fs-ui-inventory-actions';
+   holder.prepend(actions);
  }
- for(const b of buttons){
-   if(b!==movement&&label(b)==='inventory movement')b.remove();
+ const specs=[
+  ['stockItemsBtn','Purchase / Recipe Items',()=>window.openStockItemManagerV18593?.()],
+  ['recipeManagerBtn','Menu Items & Recipes',()=>window.openRecipeManager?.()],
+  ['openingStockBtn','Opening Stock',()=>window.finsightOpenStockModal?.('opening')],
+  ['inventoryMovementBtn','Inventory Movement',()=>window.finsightOpenInventoryMovement?.()],
+  ['fsSemiOpen','Semi-Finished Goods',()=>window.openSemiFinishedManager?.()],
+  ['fsSupplierPriceListBtn','Supplier Price List',()=>window.finsightOpenSupplierPriceList?.()],
+  ['closingStockBtn','Closing Stock',()=>window.finsightOpenStockModal?.('closing')]
+ ];
+ for(const [id,label,open] of specs){
+   let control=actions.querySelector('#'+id);
+   if(!control){
+     control=holder.querySelector('#'+id)||section.querySelector('#'+id);
+     if(!control){
+       control=document.createElement('button');
+       control.id=id;control.type='button';control.className='btn';
+       control.textContent=label;
+       control.addEventListener('click',open);
+     }
+     actions.appendChild(control);
+   }
  }
- const opening=[...holder.querySelectorAll('button')].find(b=>label(b)==='opening stock');
- const semi=[...holder.querySelectorAll('button')].find(b=>label(b)==='semi-finished goods');
- const actions=opening?.parentElement||semi?.parentElement||
-   holder.querySelector('.cogs-actions')||holder.querySelector('.section-title > div:last-child');
- if(!actions)return;
- if(opening&&opening.parentElement===actions){
-   opening.after(movement);
- }else if(semi&&semi.parentElement===actions){
-   actions.insertBefore(movement,semi);
- }else{
-   actions.appendChild(movement);
+ // Remove only retired Inventory titles whose controls have been relocated.
+ // "Inventory Reconciliations" belongs to the report, not the page toolbar.
+ for(const record of [...(state.active?.moved||[])]){
+   if(record.parent!==section||!record.el.matches('.section-title'))continue;
+   if(record.el.querySelector('button'))continue;
+   record.el.remove();
+   state.active.moved.splice(state.active.moved.indexOf(record),1);
  }
 }
 function cleanRepeatedHeaderActions(holder){
@@ -206,33 +213,7 @@ function arrange(){
    }
  }
  const candidates=sectionCandidates(section);
- // Inventory is reconstructed by renderInventory(). Its prior title can remain
- // attached to the sticky header even after its replacement has been rendered
- // in the page. Discard that retired title, not just its duplicate buttons.
- if(section.id==='inventory'){
-   const currentTitle=candidates.find(el=>el.matches('.section-title'));
-   for(const record of [...state.active.moved]){
-     if(record.parent===section && record.el.matches('.section-title') &&
-        currentTitle && record.el!==currentTitle){
-       // Some older Inventory enhancements still own working actions (such as
-       // Opening Stock and Closing Stock). Transfer unique live controls to the
-       // current action row before retiring the stale header.
-       const target=currentTitle.querySelector('.cogs-actions')||currentTitle.lastElementChild;
-       const buttonLabel=b=>(b.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
-       if(target){
-         const available=new Set($$('button',currentTitle).map(buttonLabel));
-         for(const button of $$('button',record.el)){
-           const label=buttonLabel(button);
-           if(!label||available.has(label))continue;
-           target.appendChild(button);
-           available.add(label);
-         }
-       }
-       record.el.remove();
-       state.active.moved.splice(state.active.moved.indexOf(record),1);
-     }
-   }
- }
+ if(section.id==='inventory')ensureInventoryActions(section,holder);
  // Stock Take recreates its toolbar when changing mode. Discard any former
  // detached toolbar before moving the newly rendered one.
  for(const record of [...state.active.moved]){
@@ -251,7 +232,7 @@ function arrange(){
   el.classList.add('fs-ui-moved');
   holder.appendChild(el);
  }
- if(section.id==='inventory')orderInventoryMovement(holder);
+ if(section.id==='inventory')ensureInventoryActions(section,holder);
  cleanRepeatedHeaderActions(holder);
  holder.hidden=holder.children.length===0;
  document.body.dataset.fsActiveSection=section.id||'';
