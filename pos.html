@@ -792,7 +792,8 @@ async function printCheckoutDocument(id){
  const html=`<div class="receipt-preview">${logo?`<img src="${esc(logo)}" alt="Company logo">`:''}<div><strong>${esc(d.company_name)}</strong></div><div>${esc(d.outlet_name)}</div><div>${esc(t.address_text||'')}</div><div>${esc(t.phone_text||'')}</div><hr><strong>${header}</strong><div>Order ${esc(formatOrderNumber(d.order_number))}</div><div>${esc(when(d.date))}</div><div>Cashier: ${esc(d.cashier)}</div>${d.table_name?`<div>Table: ${esc(d.table_name)}</div>`:''}<hr>
  ${(d.items||[]).map(x=>`<div class="rline"><span>${Number(x.quantity)} × ${esc(x.name)}</span><span>${money(x.total)}</span></div>${(x.modifiers||[]).map(m=>`<div class="hint">+ ${esc(m.name)}</div>`).join('')}`).join('')}
  <hr><div class="rline"><span>Before adjustments</span><span>${money(d.gross)}</span></div>${Number(d.discount)?`<div class="rline"><span>Discount</span><span>−${money(d.discount)}</span></div>`:''}${Number(d.surcharge)?`<div class="rline"><span>Surcharge</span><span>+${money(d.surcharge)}</span></div>`:''}
- <div class="rline"><strong>Total</strong><strong>${money(d.total)}</strong></div>${(d.payments||[]).map(x=>`<div class="rline"><span>${esc(x.method)}</span><span>${money(x.amount)}</span></div>`).join('')}
+ ${Number(d.cancelled_value)>0?`<div class="rline"><span>Cancelled items</span><span>−${money(d.cancelled_value)}</span></div>`:''}
+  <div class="rline"><strong>Total</strong><strong>${money(d.total)}</strong></div>${(d.payments||[]).map(x=>`<div class="rline"><span>${esc(x.method)}</span><span>${money(x.amount)}</span></div>`).join('')}
  ${!paid?`<div><strong>AMOUNT DUE: ${money(balance)}</strong></div>`:''}<hr><div>${esc(t.footer_text||'Thank you!')}</div><div class="hint">POS document • Fiscal invoice issued separately where required.</div></div>`;
  const paper=paperMm+'mm',printable=(paperMm-6)+'mm';
  // @page size: 80mm auto is INVALID. A two-length declaration is valid, with the height measured below.
@@ -885,12 +886,20 @@ async function recordAdminRefund(id){
  if(input===null)return;
  const amount=Number(input);
  if(!Number.isFinite(amount)||amount<=0||amount>pending||Math.round(amount*100)!==amount*100)return show('Enter a valid refund amount.','error');
- const method=prompt('Refund payment method (Cash, M-Pesa, Bank, etc.):','Cash');if(!method?.trim())return;
+ let methods;
+  try{methods=await rpc('pos_admin_payment_types',arg({p_action:'list'}))||[]}
+  catch(e){return show('Cannot load refund payment methods: '+e.message,'error')}
+  const names=methods.map(m=>m.name).filter(Boolean);
+  if(!names.length)return show('Configure at least one POS payment type before recording a refund.','error');
+  const method=prompt('Refund method — use one of these existing payment types: '+names.join(', '),names.find(n=>/cash/i.test(n))||names[0]);
+  if(method===null)return;
+  const configured=names.find(n=>n.toLowerCase()===method.trim().toLowerCase());
+  if(!configured)return show('Select a configured payment type exactly as listed.','error');
  const reference=prompt('Refund payment reference / confirmation (optional):','');if(reference===null)return;
  if(!confirm('Confirm you have ACTUALLY returned KSh '+amount.toFixed(2)+' to this customer? This records a manual refund; it does not send money automatically.'))return;
  S.busy=true;
  try{
-  await rpc('pos_admin_record_manual_refund',arg({p_order:id,p_amount:amount,p_method:method.trim(),p_reference:reference.trim()||null}));
+  await rpc('pos_admin_record_manual_refund',arg({p_order:id,p_amount:amount,p_method:configured,p_reference:reference.trim()||null}));
   await loadAdminOrders();stamp('adminHistory');show('Customer refund recorded successfully.');
  }catch(e){show('Refund not recorded: '+e.message,'error')}
  finally{S.busy=false}
