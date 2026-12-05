@@ -9283,6 +9283,10 @@ body.sr-clerk-session .sidebar .nav-item:not([data-page="sales-recon-workspace"]
 #petty .petty-lot-body th,#petty .petty-lot-body td{white-space:normal;overflow-wrap:break-word;vertical-align:top;line-height:1.45;min-width:95px}
 #petty .petty-lot-head{grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;overflow-wrap:anywhere}
 @media(max-width:900px){#sales-recon-workspace .sr-layout{grid-template-columns:1fr}#petty .petty-lot-head{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#sr-top-toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:2147483000;max-width:min(580px,calc(100vw - 32px));width:max-content;box-sizing:border-box;padding:14px 20px;border-radius:12px;font-size:13px;font-weight:700;line-height:1.5;box-shadow:0 12px 35px rgba(15,23,42,.24);text-align:center;overflow-wrap:anywhere}
+#sr-top-toast[hidden]{display:none!important}
+#sr-top-toast.sr-toast-error{background:#fff1f2;border:2px solid #e11d48;color:#9f1239}
+#sr-top-toast.sr-toast-success{background:#ecfdf5;border:2px solid #059669;color:#065f46}
 </style>
 <style id="finsight-512-recon-report-css">
 .sr-report-content{border:1px solid #e2e8f0;border-radius:11px;padding:17px;background:#fff;font-size:12px}
@@ -9312,7 +9316,17 @@ function otherSalesTotal(){return (form.otherSales||[]).reduce((s,x)=>s+(Number(
 function totalSales(){return Number(form.pos||0)+otherSalesTotal()}
 function difference(){return totalSales()-rowTotal()}
 function explained(){return form.details.reduce((s,x)=>s+(Number(x.amount)||0),0)}
-function msg(s,bad=false){const n=$('#rc-msg');if(n){n.textContent=s||'';n.className=bad?'rc-alert':'rc-ok'}else if(s)alert(s)}
+let reconToastTimer=null;
+function msg(s,bad=false){
+ const n=$('#rc-msg');
+ if(n){n.textContent=s||'';n.className=bad?'rc-alert':'rc-ok'}
+ let banner=document.getElementById('sr-top-toast');
+ if(!banner){banner=document.createElement('div');banner.id='sr-top-toast';banner.setAttribute('role','status');banner.setAttribute('aria-live','polite');document.body.appendChild(banner)}
+ clearTimeout(reconToastTimer);
+ if(!s){banner.hidden=true;return}
+ banner.textContent=String(s);banner.className=bad?'sr-toast-error':'sr-toast-success';banner.hidden=false;
+ reconToastTimer=setTimeout(()=>{banner.hidden=true;banner.textContent='';if(n&&n.textContent===s)n.textContent=''},3000);
+}
 async function rpc(name,args){const sb=cloud();if(!sb||!cid())throw Error('Sign in to FinSight first.');const {data,error}=await sb.rpc(name,args);if(error)throw Error(error.message);return data}
 function payload(){return {date:form.date,pos:Number(form.pos),other_sales:(form.otherSales||[]).filter(x=>x.source.trim()||x.amount!=='').map(x=>({source:x.source.trim(),gross_amount:Number(x.amount)})),total_sales:totalSales(),payments:Object.fromEntries(methods().map(m=>[m,Number(form.payments[m]||0)])),details:form.details.filter(x=>x.label.trim()||x.amount!=='').map(x=>({label:x.label.trim(),amount:Number(x.amount)})),note:form.note,staff:staff.find(x=>x.id===form.staffId)?.full_name||platform().profile?.full_name||'',actual:rowTotal(),variance:difference(),unexplained:difference()-explained()}}
 function validate(action){if(!form.date||form.pos===''||!Number.isFinite(Number(form.pos))||Number(form.pos)<0)return 'Enter a valid sales date and POS total.';
@@ -9320,7 +9334,7 @@ function validate(action){if(!form.date||form.pos===''||!Number.isFinite(Number(
  if(!methods().length)return 'Set up payment types in FinSight before continuing.';
  if(methods().some(m=>form.payments[m]!==undefined && (!Number.isFinite(Number(form.payments[m]))||Number(form.payments[m])<0)))return 'Enter valid collection amounts.';
  if(form.details.some(x=>(x.label.trim()==='')!==(x.amount==='')||x.amount!==''&&!Number.isFinite(Number(x.amount))))return 'Complete both columns in each explanation row.';
- if(Math.abs(difference())>.005&&!form.details.some(x=>x.label.trim()&&Number(x.amount)!==0))return 'Explain the sales variance before submitting.';
+ if(action==='submit'&&Math.abs(difference())>.005&&!form.details.some(x=>x.label.trim()&&Number.isFinite(Number(x.amount))&&Math.abs(Number(x.amount))>.005))return 'Variance explanation required before submitting. Enter the reason and amount.';
  if(!form.staffId)return 'Select a registered preparer. Add names under Staff & PINs first.';
  if(['submit','approve','return'].includes(action)&&selectedId&&records.find(x=>x.id===selectedId)?.status==='Approved')return 'Reopen this reconciliation before changing its approval.';
  return ''}
@@ -9452,7 +9466,7 @@ async function save(action){if(loading)return;let error=validate(action);if(erro
  if(isClerk()&&action==='approve')return msg('Not authorized.',true);
  if(isClerk()&&selectedId&& !viewerPin)return msg('PIN is required for existing records.',true);
  const note=form.reviewNote||'';if(action==='return'&&!note.trim())return msg('Enter a reason for returning.',true);
- if(action==='approve'&&Math.abs(difference()-explained())>.005&&!note.trim())return msg('Document the unresolved variance before approval.',true);
+ // Reviewer may approve unresolved variance; explanation is required at submission, not approval.
  try{loading=true;const existing=selectedId?records.find(x=>x.id===selectedId):null;const lockedPreparer=existing&&canReview();const savedData=payload();if(lockedPreparer)savedData.staff=existing.data?.staff||staff.find(s=>s.id===existing.preparer_staff_id)?.full_name||'';await rpc('recon_save',{p_company:cid(),p_data:savedData,p_action:action,p_id:selectedId,p_staff_id:lockedPreparer?existing.preparer_staff_id:(form.staffId||null),p_pin:isClerk()?viewerPin:null,p_review_note:note});selectedId=null;form=fresh();if(isClerk()&&action==='submit'){viewerStaff=null;viewerPin='';records=[];mode='form';await refresh();}else{if(isClerk())form.staffId=viewerStaff;mode='history';await refresh();}}catch(e){msg(e.message,true)}finally{loading=false}}
 function editRecord(id){const r=records.find(x=>x.id===id);if(!r)return;if(isClerk()&&!['Draft','Returned'].includes(r.status))return;selectedId=id;form={...fresh(),date:r.data?.date||r.sales_date,pos:String(r.data?.pos??''),staffId:r.preparer_staff_id||'',staffName:r.data?.staff||'',otherSales:(r.data?.other_sales||[]).map(x=>({id:crypto.randomUUID(),source:String(x.source||''),amount:String(x.gross_amount??'')})),payments:Object.fromEntries(Object.entries(r.data?.payments||{}).map(([k,v])=>[k,String(v)])),details:(r.data?.details||[]).map(x=>({id:crypto.randomUUID(),label:x.label,amount:String(x.amount)})),note:r.data?.note||'',reviewNote:r.review_note||''};mode='form';render()}
 function drawHistory(root){const f=records;root.innerHTML=`<div class="sr-card"><div class="sr-head"><h3>Reconciliation History</h3><div class="sr-actions"><button class="sr-btn" id="sr-csv">Export CSV</button><button class="sr-btn" id="sr-print">Print / PDF</button><button class="sr-btn" id="sr-new">+ New</button></div></div><div class="sr-row sr-filters"><div class="sr-field"><label>From</label><input type="date" id="sr-from"></div><div class="sr-field"><label>To</label><input type="date" id="sr-to"></div><div class="sr-field"><label>Status</label><select id="sr-status"><option value="">All</option>${['Draft','Pending Review','Returned','Approved'].map(v=>`<option>${v}</option>`).join('')}</select></div></div><div class="sr-table-wrap"><table class="sr-table"><thead><tr><th>Date</th><th>Prepared By</th><th>POS Sales</th><th>Other Sales</th><th>Total Sales</th><th>Actual</th><th>Variance</th><th>Status</th><th></th></tr></thead><tbody id="sr-history-rows"></tbody></table></div><div id="rc-msg"></div></div>`;
