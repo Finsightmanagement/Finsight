@@ -769,7 +769,6 @@ body.online-loading .app{visibility:hidden}
     <div class="upload"><div style="font-size:30px">⇧</div><h4>Supplier Bills CSV</h4><div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button class="btn primary uploadBtn" data-kind="bills">Upload CSV</button><button class="btn sampleBtn" data-kind="bills">Sample CSV</button></div></div>
     <div class="upload"><div style="font-size:30px">⇧</div><h4>Petty Cash CSV</h4><div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button class="btn primary uploadBtn" data-kind="petty">Upload CSV</button><button class="btn sampleBtn" data-kind="petty">Sample CSV</button></div></div>
   </div>
-  <div class="upload" style="margin-top:14px"><h4>Purchase / Recipe Items CSV</h4><div style="display:flex;gap:8px;justify-content:center;margin-top:12px"><button type="button" class="btn primary" id="openItemCsvManager12">Upload Items CSV</button><button type="button" class="btn" id="downloadItemCsvTemplate12">Sample CSV</button></div></div>
   <div class="upload" id="fsBankImport26" style="margin-top:14px;text-align:left">
     <h4 style="margin:0 0 12px">Bank Transactions CSV</h4>
     <div class="fs-bank-fields">
@@ -5468,7 +5467,7 @@ function rebindMasterButtons(){
   const stock=q('#stockItemsBtn');
   if(stock){
     stock.textContent='Purchase / Recipe Items';
-    stock.onclick=manageRecipeItems;
+    stock.onclick=()=>{if(typeof window.openStockItemManagerV18593==='function')window.openStockItemManagerV18593();else toast('Purchase Items editor is unavailable. Refresh this page.');};
   }
 }
 
@@ -9694,10 +9693,7 @@ document.addEventListener('input',e=>{const el=e.target;if(el instanceof HTMLInp
 document.addEventListener('focusout',e=>{const el=e.target;if(el instanceof HTMLInputElement&&el.dataset.fsFormulaEditor==='1'){if(el.value.trim().startsWith('='))finalize(el);reset(el)}},true);
 })();
 </script>
-<script id="finsight-batch12-item-csv-access">(()=>{'use strict';
-function attach(){const a=document.getElementById('openItemCsvManager12'),b=document.getElementById('downloadItemCsvTemplate12');if(a)a.onclick=()=>{if(typeof window.openStockItemManagerV18593==='function')window.openStockItemManagerV18593();else alert('Open Inventory & COGS to load the item manager first.')};if(b)b.onclick=()=>{const blob=new Blob(['Item,Unit,Category,Track Variance,Unit Cost\nTomatoes,Kg,Vegetables,Yes,150\nChicken,Kg,Perishables,Yes,450\nSoda,Bottle,Drinks,Yes,\nBurger Boxes,Pcs,Packaging,Yes,25\n'],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='FinSight_Purchase_Recipe_Item_Setup.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',attach);else attach();
-})();</script>
+
 <style id="fs15-accounting-css">
 #fs15-accounting .fs15-panel{background:#fff;border:1px solid #e7eaf0;border-radius:14px;padding:18px;margin:14px 0}
 #fs15-accounting .fs15-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
