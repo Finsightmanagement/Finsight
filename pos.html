@@ -201,6 +201,24 @@ async function refreshWorkspace(){if(!S.ws)return;const original=S.ws.outlet_id,
 function setRefresh(){
  clearInterval(S.timer);S.timer=null;
  if(S.liveChannel){S.db.removeChannel(S.liveChannel);S.liveChannel=null}
+ if(S.role==='Cashier'){
+  let busy=false;
+  const refreshHistory=async()=>{
+   if(S.role!=='Cashier'||S.page!=='history'||busy||document.hidden)return;
+   busy=true;
+   try{
+    const before=JSON.stringify(S.orders);
+    await loadHistory();stamp('history');
+    if(before!==JSON.stringify(S.orders))render();
+   }catch(e){console.warn('Cashier history refresh:',e.message)}
+   finally{busy=false}
+  };
+  S.liveChannel=S.db.channel('pos-cashier-cancellations-'+S.ws.outlet_id)
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'pos_kitchen_notifications',filter:'outlet_id=eq.'+S.ws.outlet_id},()=>void refreshHistory())
+   .subscribe(status=>{if(status==='SUBSCRIBED')void refreshHistory()});
+  S.timer=setInterval(refreshHistory,6000);
+  return;
+ }
  if(S.role!=='Kitchen')return;
  let busy=false,debounce=null;
  const refresh=async()=>{
@@ -795,7 +813,7 @@ function reprintOrder(id){
 }
 function formatOrderNumber(n){return n==null?'—':String(n).padStart(3,'0')}
 function history(){
- return `<div class="filters"><div class="field"><label>Order Date</label><input type="date" value="${esc(S.historyDate)}" onchange="historyDateChanged(this.value)"></div><div class="field"><label>Payment Status</label><select onchange="S.historyPaymentFilter=this.value;render()"><option value="All" ${S.historyPaymentFilter==='All'?'selected':''}>All</option><option value="Paid" ${S.historyPaymentFilter==='Paid'?'selected':''}>Paid</option><option value="Unpaid" ${S.historyPaymentFilter==='Unpaid'?'selected':''}>Unpaid</option></select></div>${b('All Dates',"historyDateChanged('')")}${b('Refresh',"go('history')")}</div>
+ return `<div class="filters"><div class="field"><label>Order Date</label><input type="date" value="${esc(S.historyDate)}" onchange="historyDateChanged(this.value)"></div><div class="field"><label>Payment Status</label><select onchange="S.historyPaymentFilter=this.value;render()"><option value="All" ${S.historyPaymentFilter==='All'?'selected':''}>All</option><option value="Paid" ${S.historyPaymentFilter==='Paid'?'selected':''}>Paid</option><option value="Unpaid" ${S.historyPaymentFilter==='Unpaid'?'selected':''}>Unpaid</option></select></div>${b('All Dates',"historyDateChanged('')")}${b('Refresh',"loadPage('history',true)")}</div>
  <div class="order-grid">${S.orders.filter(o=>S.historyPaymentFilter==='All'||(S.historyPaymentFilter==='Paid'?o.payment_status==='Paid':o.payment_status!=='Paid')).map(o=>{const cancelled=o.status==='Cancelled',value=Number(o.cancelled_value||0),net=Number(o.net_total??o.total),refunded=Number(o.refunded_value||0);return `<div class="order-card" style="${cancelled?'border:2px solid #dc2626;background:#fee2e2;color:#7f1d1d':value>0?'border:1px solid #f87171':''}"><div class="row"><strong>Order ${esc(formatOrderNumber(o.order_number))}</strong><span class="tag">${cancelled?'CANCELLED':value>0?'PARTIALLY CANCELLED':esc(o.kitchen_status)}</span></div><div class="hint">${esc(when(o.created_at))} · ${esc(o.order_type)}</div><div class="payment-status ${o.payment_status==='Paid'?'paid':'unpaid'}">${cancelled?'Cancelled':o.payment_status==='Paid'?'Paid':o.checkout_kind==='Guest Bill'?'Guest Bill — Unpaid':'Unpaid'}</div><div style="margin:12px 0">${(o.pos_order_lines||[]).map(l=>`<div style="${Number(l.cancelled_quantity||0)>0?'background:#fee2e2;color:#991b1b;padding:4px;border-radius:4px':''}">${Number(l.quantity)-Number(l.cancelled_quantity||0)} × ${esc(l.name_snapshot)}${Number(l.cancelled_quantity||0)>0?' · '+Number(l.cancelled_quantity)+' cancelled':''}</div>`).join('')}</div>${value>0?`<div class="hint">Original ${money(o.total)} · Cancelled ${money(value)}${Number(o.confirmed_payments||0)>0?' · Refunded '+money(refunded)+(value>refunded?' · Refund pending review':''):''}</div>`:''}<div class="row"><strong>${money(net)} ${value>0?'remaining':''}</strong><div class="actions">${!cancelled&&o.payment_status!=='Paid'&&['Guest Bill','Legacy'].includes(o.checkout_kind)&&net>Number(o.confirmed_payments||0)?b('Take Payment',`openPayment('${esc(o.id)}')`,'primary small'):''}${!cancelled?b(o.payment_status==='Paid'?'Reprint Receipt':'Print Guest Bill',`reprintOrder('${esc(o.id)}')`,'small'):''}</div></div></div>`}).join('')||'<div class="card">No orders found.</div>'}</div>`
 }
 async function openPayment(id){
