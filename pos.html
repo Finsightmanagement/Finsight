@@ -796,12 +796,12 @@ function reprintOrder(id){
 function formatOrderNumber(n){return n==null?'—':String(n).padStart(3,'0')}
 function history(){
  return `<div class="filters"><div class="field"><label>Order Date</label><input type="date" value="${esc(S.historyDate)}" onchange="historyDateChanged(this.value)"></div><div class="field"><label>Payment Status</label><select onchange="S.historyPaymentFilter=this.value;render()"><option value="All" ${S.historyPaymentFilter==='All'?'selected':''}>All</option><option value="Paid" ${S.historyPaymentFilter==='Paid'?'selected':''}>Paid</option><option value="Unpaid" ${S.historyPaymentFilter==='Unpaid'?'selected':''}>Unpaid</option></select></div>${b('All Dates',"historyDateChanged('')")}${b('Refresh',"go('history')")}</div>
- <div class="order-grid">${S.orders.filter(o=>S.historyPaymentFilter==='All'||(S.historyPaymentFilter==='Paid'?o.payment_status==='Paid':o.payment_status!=='Paid')).map(o=>`<div class="order-card"><div class="row"><strong>Order ${esc(formatOrderNumber(o.order_number))}</strong><span class="tag ${esc(o.kitchen_status)}">${esc(o.kitchen_status)}</span></div><div class="hint">${esc(when(o.created_at))} · ${esc(o.order_type)}</div><div class="payment-status ${o.payment_status==='Paid'?'paid':'unpaid'}">${o.payment_status==='Paid'?'Paid':o.checkout_kind==='Guest Bill'?'Guest Bill — Unpaid':'Unpaid'}</div><div style="margin:12px 0">${(o.pos_order_lines||[]).map(l=>`<div>${Number(l.quantity)} × ${esc(l.name_snapshot)}</div>`).join('')}</div><div class="row"><strong>${money(o.total)}</strong><div class="actions">${o.payment_status!=='Paid'&&['Guest Bill','Legacy'].includes(o.checkout_kind)?b('Take Payment',`openPayment('${esc(o.id)}')`,'primary small'):''}${b(o.payment_status==='Paid'?'Reprint Receipt':'Print Guest Bill',`reprintOrder('${esc(o.id)}')`,'small')}</div></div></div>`).join('')||'<div class="card">No orders found.</div>'}</div>`
+ <div class="order-grid">${S.orders.filter(o=>S.historyPaymentFilter==='All'||(S.historyPaymentFilter==='Paid'?o.payment_status==='Paid':o.payment_status!=='Paid')).map(o=>{const cancelled=o.status==='Cancelled',value=Number(o.cancelled_value||0),net=Number(o.net_total??o.total),refunded=Number(o.refunded_value||0);return `<div class="order-card" style="${cancelled?'border:2px solid #dc2626;background:#fee2e2;color:#7f1d1d':value>0?'border:1px solid #f87171':''}"><div class="row"><strong>Order ${esc(formatOrderNumber(o.order_number))}</strong><span class="tag">${cancelled?'CANCELLED':value>0?'PARTIALLY CANCELLED':esc(o.kitchen_status)}</span></div><div class="hint">${esc(when(o.created_at))} · ${esc(o.order_type)}</div><div class="payment-status ${o.payment_status==='Paid'?'paid':'unpaid'}">${cancelled?'Cancelled':o.payment_status==='Paid'?'Paid':o.checkout_kind==='Guest Bill'?'Guest Bill — Unpaid':'Unpaid'}</div><div style="margin:12px 0">${(o.pos_order_lines||[]).map(l=>`<div style="${Number(l.cancelled_quantity||0)>0?'background:#fee2e2;color:#991b1b;padding:4px;border-radius:4px':''}">${Number(l.quantity)-Number(l.cancelled_quantity||0)} × ${esc(l.name_snapshot)}${Number(l.cancelled_quantity||0)>0?' · '+Number(l.cancelled_quantity)+' cancelled':''}</div>`).join('')}</div>${value>0?`<div class="hint">Original ${money(o.total)} · Cancelled ${money(value)}${Number(o.confirmed_payments||0)>0?' · Refunded '+money(refunded)+(value>refunded?' · Refund pending review':''):''}</div>`:''}<div class="row"><strong>${money(net)} ${value>0?'remaining':''}</strong><div class="actions">${!cancelled&&o.payment_status!=='Paid'&&['Guest Bill','Legacy'].includes(o.checkout_kind)&&net>Number(o.confirmed_payments||0)?b('Take Payment',`openPayment('${esc(o.id)}')`,'primary small'):''}${!cancelled?b(o.payment_status==='Paid'?'Reprint Receipt':'Print Guest Bill',`reprintOrder('${esc(o.id)}')`,'small'):''}</div></div></div>`}).join('')||'<div class="card">No orders found.</div>'}</div>`
 }
 async function openPayment(id){
  try{
   const selected=S.orders.find(o=>o.id===id);
-  if(!selected||!['Guest Bill','Legacy'].includes(selected.checkout_kind))throw Error('Only Guest Bills can be paid from Order History.');
+  if(!selected||selected.status==='Cancelled'||!['Guest Bill','Legacy'].includes(selected.checkout_kind))throw Error('Cancelled orders cannot be billed or paid.');
   S.paymentOrder=id;
   const [balance,methods]=await Promise.all([
    rpc('pos_cashier_order_balance',arg({p_order:id})),
@@ -815,7 +815,7 @@ function paymentPanel(){
  const d=S.paymentBalance||{},remaining=Math.max(0,Number(d.total||0)-Number(d.confirmed||0));
  return `<div class="pos-modal-shade"><div class="pos-payment-modal guest-payment-modal" role="dialog" aria-modal="true" aria-label="Collect Guest Bill Payment">
  <div class="row guest-payment-head"><h2 style="margin:0">Collect Payment · ${esc(formatOrderNumber(S.orders.find(x=>x.id===S.paymentOrder)?.order_number))}</h2>${b('Close',"closeGuestPayment()")}</div>
- <div class="row"><span>Order Total</span><strong>${money(d.total)}</strong></div>
+ <div class="row"><span>Amount Due After Cancellation</span><strong>${money(d.net_total??d.total)}</strong></div>
  <div class="row"><span>Already Paid</span><strong>${money(d.confirmed)}</strong></div>
  <div class="row"><span>Balance Due</span><strong>${money(remaining)}</strong></div>
  ${(d.payments||[]).map(p=>`<div class="hint">${esc(p.method)} · ${money(p.amount)} ${esc(p.reference||'')}</div>`).join('')}
@@ -831,7 +831,7 @@ async function recordPayment(printAfter=false){
  if(!S.paymentOrder||S.busy)return;
  const orderId=S.paymentOrder,method=document.getElementById('payMethod')?.value,
  amount=Number(document.getElementById('payAmount')?.value),ref=document.getElementById('payRef')?.value.trim()||null;
- const remaining=Number(S.paymentBalance.total)-Number(S.paymentBalance.confirmed);
+ const remaining=Number(S.paymentBalance.net_total??S.paymentBalance.total)-Number(S.paymentBalance.confirmed);
  if(!method||!Number.isFinite(amount)||amount<=0||Math.round(amount*100)>Math.round(remaining*100)||Math.abs(Math.round(amount*100)-amount*100)>0.001)
  return show('Enter an amount not exceeding the balance.','error');
  if(printAfter&&Math.round(amount*100)!==Math.round(remaining*100))return show('Pay the full remaining balance to print a final receipt. Record partial payments separately.','error');
