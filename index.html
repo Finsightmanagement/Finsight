@@ -10695,6 +10695,7 @@ bind();document.addEventListener('finsight:cloud-state-loaded',bind);
       if(company()!==myCompany||!byId('fsTransactionDetailsOverlay'))return;
       transaction=entry.data;journalLines=lines.data||[];voidRecord=voided.data||bankVoided.data;
       render();
+      if(transaction.source_type==='Supplier Payment'&&transaction.source_id&&transaction.status==='Posted')await renderSupplierPaymentEdit();
     }catch(err){if(byId('fsTxnBody'))byId('fsTxnBody').textContent='Unable to open transaction: '+(err.message||err)}
   }
   function accounts(){return (typeof state!=='undefined'&&state.accounts)||[]}
@@ -10704,6 +10705,7 @@ bind();document.addEventListener('finsight:cloud-state-loaded',bind);
     const host=byId('fsTxnBody');if(!host||!transaction)return;
     const j=transaction, manual=j.source_type==='Manual Journal'&&!j.source_id,
       banking=['Cheque','Fund Transfer','Fund Deposit'].includes(j.source_type)&&!!j.source_id,
+      supplierPayment=j.source_type==='Supplier Payment'&&!!j.source_id,
       canChange=(manual||banking)&&j.status==='Posted'&&!voidRecord;
     const table='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Account</th><th>Debit</th><th>Credit</th></tr></thead><tbody>'+
     journalLines.map(l=>'<tr><td>'+E(accountName(l.account_id))+'</td><td style="text-align:right">'+currency(l.debit)+'</td><td style="text-align:right">'+currency(l.credit)+'</td></tr>').join('')+
@@ -10716,9 +10718,97 @@ bind();document.addEventListener('finsight:cloud-state-loaded',bind);
       (!manual&&!banking?'<p style="color:var(--muted,#64748b)">This entry is linked to another module. Edit it through its original transaction workflow.</p>':'')+
       '<div id="fsTxnActions" style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:18px">'+
       (canChange?'<button type="button" class="mini-btn danger" id="fsTxnVoid">Void</button><button type="button" class="mini-btn" id="fsTxnEdit">Edit Transaction</button>':'')+
+      (supplierPayment&&j.status==='Posted'?'<button type="button" class="mini-btn" id="fsTxnEditBillPayment">Edit Bill Payment</button>':'')+
       '</div><div id="fsTxnFeedback" role="status" style="margin-top:10px"></div>';
     if(canChange){byId('fsTxnEdit').onclick=banking?renderBankingEdit:renderEdit;byId('fsTxnVoid').onclick=voidJournal;}
+    if(supplierPayment&&j.status==='Posted')byId('fsTxnEditBillPayment').onclick=renderSupplierPaymentEdit;
   }
+
+  let billPaymentEdit=null;
+  async function renderSupplierPaymentEdit(){
+    if(!transaction||transaction.source_type!=='Supplier Payment'||!transaction.source_id||busy)return;
+    const j=transaction,cid=company(),body=byId('fsTxnBody');
+    body.textContent='Loading bill payment and allocated invoice…';
+    try{
+      const res=await db().from('supplier_bill_payments').select('id,company_id,bill_id,payment_date,payment_account_id,amount,reference,memo')
+        .eq('company_id',cid).eq('id',j.source_id).single();
+      if(res.error)throw res.error;
+      const payment=res.data;
+      const original=await db().from('supplier_bills').select('id,company_id,supplier_id,invoice_no,bill_date,total_amount')
+        .eq('company_id',cid).eq('id',payment.bill_id).single();
+      if(original.error)throw original.error;
+      const [supplier,bills]=await Promise.all([
+        db().from('suppliers').select('name').eq('company_id',cid).eq('id',original.data.supplier_id).single(),
+        db().from('supplier_bills').select('id,invoice_no,bill_date,total_amount')
+          .eq('company_id',cid).eq('supplier_id',original.data.supplier_id).order('bill_date',{ascending:false}).limit(500)
+      ]);
+      if(supplier.error)throw supplier.error;
+      if(bills.error)throw bills.error;
+      const candidates=bills.data||[];
+      if(!candidates.some(x=>x.id===payment.bill_id))candidates.push(original.data);
+      const ids=candidates.map(x=>x.id),otherTotals=new Map();
+      for(let i=0;i<ids.length;i+=100){
+        const paid=await db().from('supplier_bill_payments').select('bill_id,amount,id')
+         .eq('company_id',cid).in('bill_id',ids.slice(i,i+100));
+        if(paid.error)throw paid.error;
+        for(const x of paid.data||[])if(x.id!==payment.id)otherTotals.set(x.bill_id,(otherTotals.get(x.bill_id)||0)+Number(x.amount||0));
+      }
+      if(company()!==cid||transaction?.id!==j.id||!byId('fsTxnBody'))return;
+      billPaymentEdit={id:payment.id,invoice:payment.bill_id,bills:candidates,otherTotals};
+      const opt=accounts().filter(a=>a.type==='Asset'&&(a.active!==false||String(a.id)===String(payment.payment_account_id))&&
+        (/bank|cash/i.test(String(a.sub||a.sub_type||''))||/bank|cash/i.test(a.name||'')))
+        .map(a=>'<option value="'+E(a.id)+'" '+(String(a.id)===String(payment.payment_account_id)?'selected':'')+'>'+E(a.name)+'</option>').join('');
+      const invoiceOpts=candidates.filter(x=>x.id===payment.bill_id||Number(x.total_amount)-Number(otherTotals.get(x.id)||0)>.005)
+       .map(x=>'<option value="'+E(x.id)+'" '+(x.id===payment.bill_id?'selected':'')+'>'+E(x.invoice_no||'No invoice')+' · '+E(x.bill_date)+' · KSh '+currency(x.total_amount)+'</option>').join('');
+      body.innerHTML='<h3>Edit Bill Payment</h3><p style="color:var(--muted,#64748b)">Supplier: <b>'+E(supplier.data.name)+'</b> · Original payment: KSh '+currency(payment.amount)+'</p>'+
+        '<p style="color:var(--muted,#64748b)">This payment record represents one invoice allocation. Other invoices paid in the same batch can be opened separately from Accounts Payable.</p>'+
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px">'+
+        '<label>Payment Date<input id="fsBillEditDate" class="input" type="date" value="'+E(payment.payment_date)+'"></label>'+
+        '<label>Payment Account / Bank<input type="hidden" id="fsBillOriginalBank" value="'+E(payment.payment_account_id)+'"><select id="fsBillEditBank" class="input">'+opt+'</select></label>'+
+        '<label>Invoice Being Paid<select id="fsBillEditInvoice" class="input">'+invoiceOpts+'</select></label>'+
+        '<label>Payment Amount<input id="fsBillEditAmount" class="input" type="number" min="0.01" step="0.01" value="'+E(payment.amount)+'"></label>'+
+        '<label>Reference / Cheque No.<input id="fsBillEditReference" class="input" maxlength="200" value="'+E(payment.reference||'')+'"></label>'+
+        '<label>Memo<input id="fsBillEditMemo" class="input" maxlength="1000" value="'+E(payment.memo||'')+'"></label>'+
+        '</div><label style="display:block;margin:13px 0">Reason for Correction (required)<textarea id="fsBillEditReason" class="input" rows="2" maxlength="500" style="width:100%" placeholder="Explain why this payment must be corrected"></textarea></label>'+
+        '<div id="fsBillEditOutstanding" style="margin:10px 0;color:var(--muted,#64748b)"></div>'+
+        '<div style="display:flex;justify-content:flex-end;gap:9px"><button class="mini-btn" id="fsBillEditBack">Back</button><button class="mini-btn" id="fsBillEditSave">Save Payment Changes</button></div>'+
+        '<div id="fsTxnFeedback" role="status" style="margin-top:10px"></div>';
+      const updateOutstanding=()=>{
+        const bill=billPaymentEdit.bills.find(x=>x.id===byId('fsBillEditInvoice').value);
+        const available=Math.max(0,Number(bill?.total_amount||0)-Number(billPaymentEdit.otherTotals.get(bill?.id)||0));
+        byId('fsBillEditOutstanding').textContent='Invoice amount available for this payment: KSh '+currency(available);
+        byId('fsBillEditAmount').max=String(available);
+      };
+      byId('fsBillEditInvoice').onchange=updateOutstanding;updateOutstanding();
+      byId('fsBillEditBack').onclick=render;
+      byId('fsBillEditSave').onclick=saveSupplierPaymentEdit;
+      editing=true;
+    }catch(error){body.innerHTML='<p>Unable to load bill payment: '+E(error.message||error)+'</p><button type="button" class="mini-btn" id="fsBillEditBack">Back</button>';byId('fsBillEditBack').onclick=render}
+  }
+  async function saveSupplierPaymentEdit(){
+    if(busy||!billPaymentEdit||!transaction)return;
+    const pick=id=>byId(id)?.value||'',amount=Number(pick('fsBillEditAmount')),reason=pick('fsBillEditReason').trim();
+    if(reason.length<5)return feedback('Enter a correction reason of at least 5 characters.');
+    if(!pick('fsBillEditDate')||!pick('fsBillEditInvoice')||!pick('fsBillEditBank'))return feedback('Select the payment date, account and invoice.');
+    if(!Number.isFinite(amount)||amount<=0||Math.abs(amount-Math.round(amount*100)/100)>.000001)return feedback('Enter a valid positive amount to two decimals.');
+    const bill=billPaymentEdit.bills.find(x=>x.id===pick('fsBillEditInvoice'));
+    if(amount>Number(bill?.total_amount||0)-Number(billPaymentEdit.otherTotals.get(bill?.id)||0)+.005)return feedback('The selected invoice does not have sufficient outstanding balance.');
+    busy=true;byId('fsBillEditSave').disabled=true;
+    try{
+      const args={p_company:company(),p_payment:billPaymentEdit.id,p_date:pick('fsBillEditDate'),
+        p_account:pick('fsBillEditBank'),p_bill:pick('fsBillEditInvoice'),p_amount:amount,
+        p_reference:pick('fsBillEditReference'),p_memo:pick('fsBillEditMemo'),p_reason:reason};
+      const {error}=await db().rpc('fs_edit_supplier_bill_payment',args);
+      if(error)throw error;
+      if(typeof window.finsightReloadCloudState==='function')
+        await window.finsightReloadCloudState({tables:['supplier_bill_payments','supplier_bills','journal_entries','journal_lines']});
+      await refreshStatement();
+      if(typeof window.toast==='function')window.toast('Bill payment and journal updated successfully.');
+      await open(transaction.id);
+    }catch(err){feedback('Bill payment correction failed: '+(err.message||err))}
+    finally{busy=false;if(byId('fsBillEditSave'))byId('fsBillEditSave').disabled=false}
+  }
+
   function renderEdit(){
     if(!transaction||voidRecord)return;
     editing=true;const j=transaction;
