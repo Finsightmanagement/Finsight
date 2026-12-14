@@ -144,7 +144,7 @@ function ensureInventoryActions(section,holder){
   ['writeOffRecordsBtn','Write-Off Records',()=>{
     if(window.finsightOpenWriteOffRecords){window.finsightOpenWriteOffRecords();return;}
     const script=document.createElement('script');
-    script.src='inventory-writeoffs.js?v=20261215';
+    script.src='inventory-writeoffs.js?v=20261215-reason-dropdown-fix';
     script.onload=()=>window.finsightOpenWriteOffRecords?.();
     script.onerror=()=>alert('Unable to load Write-Off Records.');
     document.head.appendChild(script);
