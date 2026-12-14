@@ -29,7 +29,7 @@ function css(){
 .fs-wo-actions{display:flex;gap:9px;justify-content:end;margin-top:15px;align-items:center}
 .fs-wo-note{font-size:12px;color:var(--muted,#69758a)}.fs-wo-error{color:#b91c1c;padding:6px 0}.fs-wo-lines select{min-width:140px}
 .fs-wo-lines .fs-wo-wide{min-width:200px}.fs-wo-summary{font-weight:700;text-align:right;margin-top:15px}
-.fs-wo-add-reason{margin-top:5px;display:flex;gap:6px}.fs-wo-hidemain{display:none}
+.fs-wo-reason-picker{position:relative}.fs-wo-reason-trigger{text-align:left;width:100%;display:flex;align-items:center;justify-content:space-between}.fs-wo-reason-menu{position:absolute;z-index:10;left:0;right:0;top:calc(100% + 4px);background:var(--card,#fff);border:1px solid #d6d9e0;border-radius:7px;box-shadow:0 7px 22px #0002;padding:5px}.fs-wo-reason-menu[hidden]{display:none!important}.fs-wo-reason-menu button{display:block;width:100%;text-align:left;border:0!important;background:transparent!important;padding:9px!important}.fs-wo-reason-menu button:hover{background:#f0ecf8!important;color:#352a52!important}.fs-wo-reason-menu .fs-wo-reason-new-wrap{border-top:1px solid #e4e6eb;padding:5px;margin-top:4px}.fs-wo-reason-new-wrap[hidden]{display:none!important}.fs-wo-hidemain{display:none}
 `;document.head.appendChild(e);
 }
 function shell(){css();let root=$('fs-wo-root');if(!root){root=document.createElement('div');root.id='fs-wo-root';root.addEventListener('click',e=>{if(e.target===root)close()});document.body.appendChild(root)}return root}
@@ -81,7 +81,7 @@ function lineHtml(row,index){
 function entry(){
  edit=true;
  shell().innerHTML='<div id="fs-wo-panel"><div class="fs-wo-head"><h2>Add Write-Off</h2><button id="fs-wo-exit" aria-label="Back to records">×</button></div><div class="fs-wo-body">'+
- field('Reason','<select id="fs-wo-reason">'+reasons.map(x=>'<option value="'+esc(x)+'"'+(reason===x?' selected':'')+'>'+esc(x)+'</option>').join('')+'<option value="__add__">+ Add Reason</option></select><div id="fs-wo-add-reason" class="fs-wo-add-reason" hidden><input id="fs-wo-reason-new" maxlength="100" placeholder="Type new reason and tap outside"></div>')+
+ field('Reason','<div class="fs-wo-reason-picker" id="fs-wo-reason-picker"><button type="button" id="fs-wo-reason-trigger" class="fs-wo-reason-trigger" aria-haspopup="true" aria-expanded="false">'+esc(reason)+' <span>⌄</span></button><div id="fs-wo-reason-menu" class="fs-wo-reason-menu" hidden>'+reasons.map(x=>'<button type="button" data-wo-reason="'+esc(x)+'">'+esc(x)+'</button>').join('')+'<button type="button" id="fs-wo-add-reason-toggle">+ Add Reason</button><div class="fs-wo-reason-new-wrap" id="fs-wo-reason-new-wrap" hidden><input id="fs-wo-reason-new" maxlength="100" placeholder="Type new reason and tap outside"></div></div></div>')+
  field('Description','<textarea id="fs-wo-description" rows="2" placeholder="Enter details">'+esc(description)+'</textarea>')+
  '<h3 style="margin-top:22px">Write-Off Items</h3><div class="fs-wo-table-wrap fs-wo-lines"><table><thead><tr><th>Date</th><th>Type</th><th>Item</th><th>Quantity</th><th>Unit Cost (KES)</th><th>Total (KES)</th><th></th></tr></thead><tbody id="fs-wo-tbody">'+lines.map(lineHtml).join('')+'</tbody></table></div>'+
  '<div class="fs-wo-actions" style="justify-content:space-between"><button id="fs-wo-add-row">+ Add Row</button><span id="fs-wo-grand" class="fs-wo-summary"></span></div>'+
@@ -91,9 +91,19 @@ function entry(){
  $('fs-wo-cancel').onclick=()=>{description=$('fs-wo-description').value;list()};
  $('fs-wo-add-row').onclick=()=>{description=$('fs-wo-description').value;lines.push(newLine());entry()};
  $('fs-wo-description').oninput=e=>{description=e.target.value};
- $('fs-wo-reason').onchange=e=>{if(e.target.value==='__add__'){$('fs-wo-add-reason').hidden=false;$('fs-wo-reason-new').focus()}else{reason=e.target.value;$('fs-wo-add-reason').hidden=true}};
- $('fs-wo-reason-new')?.addEventListener('blur',saveReason);
- $('fs-wo-reason-new')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
+ const reasonMenu=$('fs-wo-reason-menu');
+ const reasonTrigger=$('fs-wo-reason-trigger');
+ reasonTrigger.onclick=()=>{reasonMenu.hidden=!reasonMenu.hidden;reasonTrigger.setAttribute('aria-expanded',String(!reasonMenu.hidden))};
+ reasonMenu.querySelectorAll('[data-wo-reason]').forEach(b=>b.onclick=()=>{reason=b.dataset.woReason;reasonTrigger.firstChild.textContent=reason+' ';reasonMenu.hidden=true;reasonTrigger.setAttribute('aria-expanded','false')});
+ $('fs-wo-add-reason-toggle').onclick=()=>{$('fs-wo-reason-new-wrap').hidden=false;$('fs-wo-reason-new').focus()};
+ $('fs-wo-reason-new').addEventListener('blur',saveReason);
+ $('fs-wo-reason-new').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
+ $('fs-wo-panel').addEventListener('pointerdown',e=>{
+   if(!e.target.closest('#fs-wo-reason-picker')&&!reasonMenu.hidden){
+     if(!$('fs-wo-reason-new-wrap').hidden&&$('fs-wo-reason-new').value.trim()){$('fs-wo-reason-new').blur()}
+     else{reasonMenu.hidden=true;reasonTrigger.setAttribute('aria-expanded','false')}
+   }
+ });
  const body=$('fs-wo-tbody');
  body.onchange=e=>handleLine(e);body.oninput=e=>{if(e.target.dataset.field==='quantity')handleLine(e)};
  body.onclick=e=>{const btn=e.target.closest('button[data-remove]');if(btn){description=$('fs-wo-description').value;lines=lines.filter(x=>x.key!==Number(btn.dataset.remove));if(!lines.length)lines.push(newLine());entry()}};
@@ -103,12 +113,16 @@ function entry(){
 async function saveReason(){
  const el=$('fs-wo-reason-new');if(!el)return;
  const name=el.value.trim();
- if(!name){$('fs-wo-add-reason').hidden=true;$('fs-wo-reason').value=reason;return;}
- if(reasons.some(x=>x.toLowerCase()===name.toLowerCase())){reason=reasons.find(x=>x.toLowerCase()===name.toLowerCase());entry();return;}
+ if(!name){$('fs-wo-reason-new-wrap').hidden=true;return;}
+ const existing=reasons.find(x=>x.toLowerCase()===name.toLowerCase());
+ if(existing){reason=existing;description=$('fs-wo-description')?.value??description;entry();return;}
  try{
   const {data,error}=await db().rpc('fs_add_inventory_writeoff_reason',{p_company:company(),p_reason:name});
-  if(error)throw error;reasons.push(data);reason=data;description=$('fs-wo-description')?.value||description;entry();
- }catch(e){notice(e.message);$('fs-wo-reason').value=reason}
+  if(error)throw error;
+  reasons.push(data);reason=data;
+  description=$('fs-wo-description')?.value??description;
+  entry();
+ }catch(e){notice(e.message)}
 }
 async function handleLine(e){
  const tr=e.target.closest('tr[data-key]');if(!tr)return;
