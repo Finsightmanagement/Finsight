@@ -141,6 +141,14 @@ function ensureInventoryActions(section,holder){
   ['recipeManagerBtn','Menu Items & Recipes',()=>window.openRecipeManager?.()],
   ['openingStockBtn','Opening Stock',()=>window.finsightOpenStockModal?.('opening')],
   ['inventoryMovementBtn','Inventory Movement',()=>window.finsightOpenInventoryMovement?.()],
+  ['writeOffRecordsBtn','Write-Off Records',()=>{
+    if(window.finsightOpenWriteOffRecords){window.finsightOpenWriteOffRecords();return;}
+    const script=document.createElement('script');
+    script.src='inventory-writeoffs.js?v=20261215';
+    script.onload=()=>window.finsightOpenWriteOffRecords?.();
+    script.onerror=()=>alert('Unable to load Write-Off Records.');
+    document.head.appendChild(script);
+  }],
   ['fsSemiOpen','Semi-Finished Goods',()=>window.openSemiFinishedManager?.()],
   ['fsSupplierPriceListBtn','Supplier Price List',()=>window.finsightOpenSupplierPriceList?.()],
   ['closingStockBtn','Closing Stock',()=>window.finsightOpenStockModal?.('closing')]
