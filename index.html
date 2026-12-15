@@ -7870,7 +7870,7 @@ async function openReconciliation(existing=null,viewOnly=false){
  };
 }
 async function loadReconciliations(){
- const host=q('#inventoryReconHistory');if(!host||!cid())return;const sb=window.finsightSupabase;const {data,error}=await sb.from('inventory_reconciliations').select('id,reconciliation_no,stock_date,notes,created_at,inventory_reconciliation_lines(id,stock_item_id,quantity,unit_cost,explanation)').eq('company_id',cid()).order('stock_date',{ascending:false}).order('created_at',{ascending:false});if(error){host.innerHTML=`<div class="empty-state">${esc(error.message)}</div>`;return}const rows=data||[];
+ const host=q('#inventoryReconHistory');if(!host||!cid())return;const sb=window.finsightSupabase;const {data,error}=await sb.from('inventory_reconciliations').select('id,reconciliation_no,stock_date,notes,created_at').eq('company_id',cid()).order('stock_date',{ascending:false}).order('created_at',{ascending:false});if(error){host.innerHTML=`<div class="empty-state">${esc(error.message)}</div>`;return}const rows=data||[];
  // Load reconciliation lines independently: embedded relationships may be truncated for large stock takes.
  if(rows.length){
    const groups=new Map(rows.map(r=>[String(r.id),[]]));
@@ -7893,7 +7893,7 @@ window.renderInventory=function(){
  q('#refreshCogsBtn').onclick=refreshInventoryV1855;q('#cogsFrom').onchange=refreshInventoryV1855;q('#cogsTo').onchange=refreshInventoryV1855;refreshInventoryV1855();loadReconciliations();
 };
 
-function boot(){stabilizeDashboard();if(activePage('inventory'))setTimeout(()=>window.renderInventory(),120)}
+function boot(){stabilizeDashboard();if(activePage('inventory')&&!q('#inventoryReconHistory'))setTimeout(()=>window.renderInventory(),120)}
 document.addEventListener('finsight:cloud-state-loaded',()=>setTimeout(boot,450));
 document.addEventListener('click',e=>{if(e.target.closest('[data-page="dashboard"]'))setTimeout(stabilizeDashboard,500);if(e.target.closest('[data-page="inventory"]'))setTimeout(()=>window.renderInventory(),500)});
 setTimeout(boot,3000);setTimeout(stabilizeDashboard,3800);
@@ -10231,7 +10231,7 @@ function openReview(r){if(!r)return;const host=$('#stock13review');host.innerHTM
  const chosen=()=>$$('#stock13review tr[data-idx]').map(row=>{const original=r.lines[Number(row.dataset.idx)];return {stock_item_id:original.stock_item_id,quantity:Number($('.review13qty',row).value),explanation:original.explanation||'',review_reason:$('.review13reason',row).value.trim(),blank:$('.review13qty',row).value.trim()===''}});
  $('#review13cancel').onclick=()=>host.innerHTML='';$('#review13print').onclick=()=>printTake(r,chosen());
  for(const action of ['approve','return'])$('#review13'+action).onclick=async()=>{const ls=chosen(),note=$('#review13note').value.trim();if(action==='return'&&!note)return $('#review13msg').textContent='A return reason is required.';if(action==='approve'&&ls.some(x=>x.blank||!Number.isFinite(x.quantity)||x.quantity<0))return $('#review13msg').textContent='Invalid or missing reviewed quantity.';if(action==='approve'&&ls.some((x,i)=>x.quantity!==Number(r.lines[i].quantity)&&!x.review_reason))return $('#review13msg').textContent='Each adjusted item needs a reason.';if(action==='approve'&&!confirm('Approve reviewed quantities and post official closing stock?'))return;
- const btn=$('#review13'+action);btn.disabled=true;try{await rpc('stock_take_review_v3',{p_company:company(),p_id:r.id,p_action:action,p_note:note,p_reviewed_lines:action==='approve'?ls:null});host.innerHTML='';await window.finsightReloadCloudState?.();await window.renderInventory?.();await review();alert(action==='approve'?'Approved and posted':'Returned for correction')}catch(e){$('#review13msg').textContent=e.message}finally{if(btn.isConnected)btn.disabled=false}}}
+ const btn=$('#review13'+action);btn.disabled=true;try{await rpc('stock_take_review_v3',{p_company:company(),p_id:r.id,p_action:action,p_note:note,p_reviewed_lines:action==='approve'?ls:null});host.innerHTML='';if(action==='approve'){window.renderInventory?.();if($('#stockApprovalQueue12'))await review()}else{await review()}alert(action==='approve'?'Approved and posted':'Returned for correction')}catch(e){$('#review13msg').textContent=e.message}finally{if(btn.isConnected)btn.disabled=false}}}
 let stockCategories={};function categoryOf(id){return stockCategories[String(id)]||'Uncategorised'}
 async function loadCategories(){if(!company())return;if(clerk()){stockCategories=Object.fromEntries(clerkStockItems.map(x=>[String(x.id),x.stock_take_category||'Uncategorised']));return}const {data,error}=await window.finsightSupabase.from('stock_items').select('id,stock_take_category').eq('company_id',company());if(error)throw Error(error.message);stockCategories=Object.fromEntries((data||[]).map(x=>[String(x.id),x.stock_take_category||'Uncategorised']))}
 function categoryFilter(){const current=$('#stock13filter')?.value||'All Categories';const cats=[...new Set(items().map(x=>categoryOf(x.id)))].sort();return `<label>Category <select id="stock13filter"><option>All Categories</option>${cats.map(x=>`<option ${x===current?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`}
