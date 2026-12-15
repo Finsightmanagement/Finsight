@@ -10,7 +10,7 @@ const qty=v=>Number(v||0).toLocaleString('en-KE',{maximumFractionDigits:4});
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const db=()=>window.finsightSupabase, company=()=>window.finsightOnline?.companyId||window.finsightOnline?.company?.id;
 let reasons=['Wastage','Directors'],stock=[],menu=[],records=[],lines=[],shown=false,edit=false,busy=false;
-let reason='Wastage',description='',msg='',filterReason='',filterFrom='',filterTo='',seq=0;
+let reason='Wastage',description='',msg='',filterReason='',filterFrom='',filterTo='',seq=0,editingId=null;
 function css(){
  if($('fs-wo-style'))return;
  const e=document.createElement('style');e.id='fs-wo-style';e.textContent=`
@@ -49,7 +49,7 @@ async function load(){
  stock=ss.data||[];menu=mm.data||[];records=ww.data||[];
 }
 function list(){
- edit=false;shown=true;
+ edit=false;editingId=null;shown=true;
  const items=records.filter(r=>(!filterReason||r.reason===filterReason)&&(!filterFrom||r.created_at.slice(0,10)>=filterFrom)&&(!filterTo||r.created_at.slice(0,10)<=filterTo));
  shell().innerHTML='<div id="fs-wo-panel"><div class="fs-wo-head"><h2>Write-Off Records</h2><div style="display:flex;gap:8px"><button id="fs-wo-refresh">Refresh</button><button id="fs-wo-new" class="fs-wo-primary">+ Add Write-Off</button><button id="fs-wo-close" aria-label="Close">×</button></div></div><div class="fs-wo-body"><div class="fs-wo-filters">'+
  field('From','<input type="date" id="fs-wo-from" value="'+esc(filterFrom)+'">')+
@@ -59,7 +59,7 @@ function list(){
  (items.length?items.map(x=>'<tr data-id="'+esc(x.id)+'"><td>'+esc(new Date(x.created_at).toLocaleDateString('en-GB',{timeZone:'Africa/Nairobi'}))+'</td><td>'+esc(x.reference)+'</td><td>'+esc(x.reason)+'</td><td>'+esc(x.description)+'</td><td>'+money(x.total_amount)+'</td></tr>').join(''):'<tr><td colspan="5">No posted write-offs match your filters.</td></tr>')+
  '</tbody></table></div><p id="fs-wo-message" class="fs-wo-note">'+esc(msg)+'</p></div></div>';
  $('fs-wo-close').onclick=close;
- $('fs-wo-new').onclick=()=>{reason=reasons[0]||'Wastage';description='';lines=[newLine()];entry()};
+ $('fs-wo-new').onclick=()=>{editingId=null;reason=reasons[0]||'Wastage';description='';lines=[newLine()];entry()};
  $('fs-wo-refresh').onclick=async()=>{try{await load();msg='';list()}catch(e){notice(e.message)}};
  for(const [id,key] of [['fs-wo-from','from'],['fs-wo-to','to'],['fs-wo-filter','reason']]){
   $(id).addEventListener('change',e=>{if(key==='from')filterFrom=e.target.value;else if(key==='to')filterTo=e.target.value;else filterReason=e.target.value;list()});
@@ -80,13 +80,13 @@ function lineHtml(row,index){
 }
 function entry(){
  edit=true;
- shell().innerHTML='<div id="fs-wo-panel"><div class="fs-wo-head"><h2>Add Write-Off</h2><button id="fs-wo-exit" aria-label="Back to records">×</button></div><div class="fs-wo-body">'+
+ shell().innerHTML='<div id="fs-wo-panel"><div class="fs-wo-head"><h2>'+(editingId?'Edit Write-Off':'Add Write-Off')+'</h2><button id="fs-wo-exit" aria-label="Back to records">×</button></div><div class="fs-wo-body">'+
  field('Reason','<div class="fs-wo-reason-picker" id="fs-wo-reason-picker"><button type="button" id="fs-wo-reason-trigger" class="fs-wo-reason-trigger" aria-haspopup="true" aria-expanded="false">'+esc(reason)+' <span>⌄</span></button><div id="fs-wo-reason-menu" class="fs-wo-reason-menu" hidden>'+reasons.map(x=>'<button type="button" data-wo-reason="'+esc(x)+'">'+esc(x)+'</button>').join('')+'<button type="button" id="fs-wo-add-reason-toggle">+ Add Reason</button><div class="fs-wo-reason-new-wrap" id="fs-wo-reason-new-wrap" hidden><input id="fs-wo-reason-new" maxlength="100" placeholder="Type new reason and tap outside"></div></div></div>')+
  field('Description','<textarea id="fs-wo-description" rows="2" placeholder="Enter details">'+esc(description)+'</textarea>')+
  '<h3 style="margin-top:22px">Write-Off Items</h3><div class="fs-wo-table-wrap fs-wo-lines"><table><thead><tr><th>Date</th><th>Type</th><th>Item</th><th>Quantity</th><th>Unit Cost (KES)</th><th>Total (KES)</th><th></th></tr></thead><tbody id="fs-wo-tbody">'+lines.map(lineHtml).join('')+'</tbody></table></div>'+
  '<div class="fs-wo-actions" style="justify-content:space-between"><button id="fs-wo-add-row">+ Add Row</button><span id="fs-wo-grand" class="fs-wo-summary"></span></div>'+
  '<p id="fs-wo-message" class="fs-wo-error">'+esc(msg)+'</p>'+
- '<div class="fs-wo-actions"><button id="fs-wo-cancel">Cancel</button><button class="fs-wo-primary" id="fs-wo-post">Post Write-Off</button></div></div></div>';
+ '<div class="fs-wo-actions"><button id="fs-wo-cancel">Cancel</button><button class="fs-wo-primary" id="fs-wo-post">'+(editingId?'Save Changes':'Post Write-Off')+'</button></div></div></div>';
  $('fs-wo-exit').onclick=()=>{description=$('fs-wo-description').value;list()};
  $('fs-wo-cancel').onclick=()=>{description=$('fs-wo-description').value;list()};
  $('fs-wo-add-row').onclick=()=>{description=$('fs-wo-description').value;lines.push(newLine());entry()};
@@ -149,20 +149,39 @@ async function post(){
  const rows=lines.map(x=>({kind:x.kind,item_id:x.item_id,date:x.date,quantity:Number(x.quantity)}));
  if(!reason||rows.some(x=>!x.item_id||!x.date||!(x.quantity>0))){notice('Enter a reason and complete all item rows.');return}
  if(lines.some(x=>x.cost===null)){notice('All unit costs must calculate before posting.');return}
- if(!confirm('Post this inventory write-off? Stock movements and variances will be updated.'))return;
+ if(!confirm(editingId?'Save changes to this posted write-off? The stock movements and variances will be recalculated.':'Post this inventory write-off? Stock movements and variances will be updated.'))return;
  busy=true;const btn=$('fs-wo-post');btn.disabled=true;
  try{
- const {error}=await db().rpc('fs_post_inventory_writeoff',{p_company:company(),p_reason:reason,p_description:description,p_rows:rows});
+ const {error}=editingId?await db().rpc('fs_edit_inventory_writeoff',{p_company:company(),p_writeoff:editingId,p_reason:reason,p_description:description,p_rows:rows}):await db().rpc('fs_post_inventory_writeoff',{p_company:company(),p_reason:reason,p_description:description,p_rows:rows});
  if(error)throw error;
- await load();msg='Write-Off posted successfully.';list();
+ const wasEditing=Boolean(editingId);await load();msg=wasEditing?'Write-Off updated successfully.':'Write-Off posted successfully.';list();
  }catch(e){notice(e.message)}finally{busy=false;if($('fs-wo-post'))$('fs-wo-post').disabled=false}
 }
 async function detail(id){
  const selected=records.find(x=>x.id===id);if(!selected)return;
- const {data,error}=await db().from('fs_inventory_writeoff_lines').select('line_date,kind,item_name,quantity,unit_cost,total_amount').eq('company_id',company()).eq('writeoff_id',id).order('line_date');
+ const {data,error}=await db().from('fs_inventory_writeoff_lines').select('line_date,kind,item_id,item_name,quantity,unit_cost,total_amount').eq('company_id',company()).eq('writeoff_id',id).order('line_date');
  if(error){notice(error.message);return}
- shell().innerHTML='<div id="fs-wo-panel"><div class="fs-wo-head"><h2>'+esc(selected.reference)+' · Posted</h2><button id="fs-wo-back">×</button></div><div class="fs-wo-body"><p><strong>Reason:</strong> '+esc(selected.reason)+'</p><p><strong>Description:</strong> '+esc(selected.description)+'</p><div class="fs-wo-table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Item</th><th>Qty</th><th>Unit cost</th><th>Total</th></tr></thead><tbody>'+(data||[]).map(x=>'<tr><td>'+esc(x.line_date)+'</td><td>'+esc(x.kind==='menu'?'Menu Item':'Purchase Item')+'</td><td>'+esc(x.item_name)+'</td><td>'+qty(x.quantity)+'</td><td>'+money(x.unit_cost)+'</td><td>'+money(x.total_amount)+'</td></tr>').join('')+'</tbody></table></div><p class="fs-wo-summary">Total: KES '+money(selected.total_amount)+'</p><div class="fs-wo-actions"><button id="fs-wo-return">Back to Records</button></div></div></div>';
+ shell().innerHTML='<div id="fs-wo-panel"><div class="fs-wo-head"><h2>'+esc(selected.reference)+' · Posted</h2><button id="fs-wo-back">×</button></div><div class="fs-wo-body"><p><strong>Reason:</strong> '+esc(selected.reason)+'</p><p><strong>Description:</strong> '+esc(selected.description)+'</p><div class="fs-wo-table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Item</th><th>Qty</th><th>Unit cost</th><th>Total</th></tr></thead><tbody>'+(data||[]).map(x=>'<tr><td>'+esc(x.line_date)+'</td><td>'+esc(x.kind==='menu'?'Menu Item':'Purchase Item')+'</td><td>'+esc(x.item_name)+'</td><td>'+qty(x.quantity)+'</td><td>'+money(x.unit_cost)+'</td><td>'+money(x.total_amount)+'</td></tr>').join('')+'</tbody></table></div><p class="fs-wo-summary">Total: KES '+money(selected.total_amount)+'</p><div class="fs-wo-actions"><button id="fs-wo-return">Back to Records</button><button id="fs-wo-delete">Delete</button><button id="fs-wo-edit" class="fs-wo-primary">Edit Write-Off</button></div></div></div>';
  $('fs-wo-back').onclick=list;$('fs-wo-return').onclick=list;
+ $('fs-wo-edit').onclick=async()=>{
+   editingId=id;reason=selected.reason;description=selected.description||'';
+   lines=(data||[]).map(x=>({key:++seq,date:x.line_date,kind:x.kind,item_id:x.item_id,quantity:Number(x.quantity),cost:Number(x.unit_cost)}));
+   if(!lines.length)lines=[newLine()];
+   msg='';entry();
+   // Refresh displayed prices to match the existing posting valuation rules.
+   await Promise.all(lines.filter(x=>x.item_id).map(x=>quote(x)));
+ };
+ $('fs-wo-delete').onclick=async()=>{
+   if(busy)return;
+   if(!confirm('Delete write-off '+selected.reference+'? Its inventory deductions will be removed from Inventory Movement and the Variance Report. The original details are retained in the audit history.'))return;
+   busy=true;const btn=$('fs-wo-delete');btn.disabled=true;
+   try{
+     const {error}=await db().rpc('fs_delete_inventory_writeoff',{p_company:company(),p_writeoff:id});
+     if(error)throw error;
+     await load();msg='Write-Off deleted. Its inventory movement has been reversed.';list();
+   }catch(e){notice(e.message)}
+   finally{busy=false;if($('fs-wo-delete'))$('fs-wo-delete').disabled=false}
+ };
 }
 window.finsightOpenWriteOffRecords=async()=>{
  if(shown){list();return}
