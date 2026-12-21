@@ -247,7 +247,7 @@ async function stocktakeForm(existing=null){
  $('fs-take-csv-template').onclick=()=>{
    const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
    const rows=[['Item','Unit','Opening Stock','Closing Stock','Comment'],...items.map(x=>[x.name,x.unit||'Unit','','',''])];
-   const csv='\\uFEFF'+rows.map(r=>r.map(quote).join(',')).join('\\r\\n');
+   const csv='\uFEFF'+rows.map(r=>r.map(quote).join(',')).join('\r\n');
    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
    const link=document.createElement('a');link.href=url;link.download='FinSight_Storage_Stock_Take.csv';
    document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -256,14 +256,14 @@ async function stocktakeForm(existing=null){
  $('fs-take-csv-file').onchange=async event=>{
    const file=event.target.files?.[0];if(!file)return;
    try{
-     const content=(await file.text()).replace(/^\\uFEFF/,'');
+     const content=(await file.text()).replace(/^\uFEFF/,'');
      const parse=text=>{
        const all=[];let row=[],val='',quoted=false;
        for(let i=0;i<text.length;i++){
          const c=text[i];
          if(c==='"'){if(quoted&&text[i+1]==='"'){val+='"';i++}else quoted=!quoted}
          else if(c===','&&!quoted){row.push(val);val=''}
-         else if((c==='\\n'||c==='\\r')&&!quoted){if(c==='\\r'&&text[i+1]==='\\n')i++;row.push(val);if(row.some(x=>String(x).trim()))all.push(row);row=[];val=''}
+         else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&text[i+1]==='\n')i++;row.push(val);if(row.some(x=>String(x).trim()))all.push(row);row=[];val=''}
          else val+=c;
        }
        row.push(val);if(row.some(x=>String(x).trim()))all.push(row);return all;
