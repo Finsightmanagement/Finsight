@@ -238,11 +238,64 @@ async function stocktakeForm(existing=null){
  select('Storage','fs-take-storage',opts(),existing?.storage_id)+
  field('Stock Date','fs-take-date',existing?.stock_date||date(),'date')+
  field('Notes','fs-take-note',existing?.note||'')+'</div>'+
- '<p class="fs-storage-hint">Enter a physical quantity for each item counted. Use the full count of all purchase items when preparing a company-wide closing stock.</p>'+
+ '<p class="fs-storage-hint">Enter the physical quantity in the selected storage. Use the full count of all purchase items when preparing a company-wide closing stock.</p>'+
+ '<div class="fs-storage-actions"><button id="fs-take-csv-template">Download CSV Template</button><button id="fs-take-csv-import">Upload Stock Take CSV</button><input id="fs-take-csv-file" type="file" accept=".csv,text/csv" style="display:none"></div>'+
  '<div class="fs-storage-table"><table><thead><tr><th>Purchase Item</th><th>Physical Qty</th><th>Unit</th></tr></thead><tbody>'+
  items.map(x=>{const v=previous.find(y=>y.stock_item_id===x.id);return '<tr data-take-stock="'+esc(x.id)+'"><td>'+esc(x.name)+'</td><td><input type="number" step="any" min="0" class="fs-take-qty" value="'+(v?esc(v.quantity):'')+'" placeholder="Uncounted"></td><td>'+esc(x.unit)+'</td></tr>'}).join('')+
  '</tbody></table></div><div class="fs-storage-foot"><button id="fs-take-save">Save Draft</button><button id="fs-take-submit" class="fs-storage-primary">Submit for Approval</button></div>');
  if(existing)$('fs-take-storage').disabled=true;
+ $('fs-take-csv-template').onclick=()=>{
+   const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+   const rows=[['Item','Unit','Opening Stock','Closing Stock','Comment'],...items.map(x=>[x.name,x.unit||'Unit','','',''])];
+   const csv='\\uFEFF'+rows.map(r=>r.map(quote).join(',')).join('\\r\\n');
+   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+   const link=document.createElement('a');link.href=url;link.download='FinSight_Storage_Stock_Take.csv';
+   document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
+ $('fs-take-csv-import').onclick=()=>$('fs-take-csv-file')?.click();
+ $('fs-take-csv-file').onchange=async event=>{
+   const file=event.target.files?.[0];if(!file)return;
+   try{
+     const content=(await file.text()).replace(/^\\uFEFF/,'');
+     const parse=text=>{
+       const all=[];let row=[],val='',quoted=false;
+       for(let i=0;i<text.length;i++){
+         const c=text[i];
+         if(c==='"'){if(quoted&&text[i+1]==='"'){val+='"';i++}else quoted=!quoted}
+         else if(c===','&&!quoted){row.push(val);val=''}
+         else if((c==='\\n'||c==='\\r')&&!quoted){if(c==='\\r'&&text[i+1]==='\\n')i++;row.push(val);if(row.some(x=>String(x).trim()))all.push(row);row=[];val=''}
+         else val+=c;
+       }
+       row.push(val);if(row.some(x=>String(x).trim()))all.push(row);return all;
+     };
+     const data=parse(content);if(data.length<2)throw Error('The CSV has no stock quantities.');
+     const headers=data.shift().map(x=>String(x).trim().toLowerCase());
+     const itemCol=headers.indexOf('item');
+     const qtyCol=['closing stock','physical quantity','quantity'].map(x=>headers.indexOf(x)).find(i=>i>=0);
+     if(itemCol<0||qtyCol===undefined)throw Error('CSV requires Item and Closing Stock (or Physical Quantity) columns.');
+     const byName=new Map(items.map(x=>[x.name.trim().toLowerCase(),x]));
+     const seen=new Set();let filled=0;
+     for(const [i,row] of data.entries()){
+       const label=String(row[itemCol]||'').trim(),value=String(row[qtyCol]||'').trim();
+       if(!label||value==='')continue;
+       const item=byName.get(label.toLowerCase());
+       if(!item)throw Error('CSV row '+(i+2)+': Unknown stock item '+label);
+       if(seen.has(item.id))throw Error('Duplicate stock item: '+label);
+       if(!Number.isFinite(Number(value))||Number(value)<0)throw Error('Invalid physical quantity for '+label);
+       seen.add(item.id);filled++;
+     }
+     if(!filled)throw Error('The CSV contains no filled physical quantities.');
+     for(const row of data){
+       const label=String(row[itemCol]||'').trim(),value=String(row[qtyCol]||'').trim();
+       if(!label||value==='')continue;
+       const item=byName.get(label.toLowerCase());
+       const tr=[...document.querySelectorAll('[data-take-stock]')].find(x=>x.dataset.takeStock===item.id);
+       if(tr)tr.querySelector('.fs-take-qty').value=String(Number(value));
+     }
+     const status=$('fs-storage-msg');if(status){status.style.color='#17633d';status.textContent=filled+' stock quantities imported. Review before submitting.'}
+   }catch(e){message(e)}finally{event.target.value=''}
+ };
+
  const doSave=action=>()=>{
  const rows=[...document.querySelectorAll('[data-take-stock]')].map(tr=>({stock_item_id:tr.dataset.takeStock,quantity:tr.querySelector('.fs-take-qty').value.trim()})).filter(x=>x.quantity!=='').map(x=>({...x,quantity:Number(x.quantity)}));
  if(!rows.length)return message('Enter at least one physical quantity.');
