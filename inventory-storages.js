@@ -315,6 +315,78 @@ async function reviewForm(record){
 }
 window.finsightOpenStorages=async()=>{clerkDetails=null;activeTab='balances';box().innerHTML='<div id="fs-storage-panel" style="padding:24px">Loading Storages…</div>';try{await load();main()}catch(e){modal('Storages','<p class="fs-storage-msg">'+esc(formatErr(e))+'</p>')}};
 window.finsightOpenStorageTake=async credentials=>{clerkDetails=credentials||null;activeTab='takes';box().innerHTML='<div id="fs-storage-panel" style="padding:24px">Loading Storage Stock Takes…</div>';try{await load();showTakeList()}catch(e){modal('Storages',esc(formatErr(e)))}};
+
+window.finsightStorageStockTakeEnabled=async()=>{
+ if(!cid()||!db())return false;
+ const {data,error}=await db().rpc('fs_storage_status',{p_company:cid()});
+ return !error&&!!data?.activated;
+};
+window.finsightStartStorageStockTake=async credentials=>{
+ clerkDetails=credentials||null;box().innerHTML='<div id="fs-storage-panel" style="padding:24px">Loading Stock Take…</div>';
+ try{await load();if(!state.settings?.activated_on){close();return false}await stocktakeForm();return true}
+ catch(e){modal('Stock Take','<div class="fs-storage-msg">'+esc(formatErr(e))+'</div>');return false}
+};
+window.finsightExtendStockTakeHistory=async function(host,credentials){
+ if(!host||!db()||!cid())return;
+ try{
+  const info=await rpc('fs_storage_status',{p_company:cid()});
+  if(!info?.activated)return;
+  const clerk=!!(credentials?.staffId&&credentials?.pin);
+  const takes=clerk?await rpc('fs_storage_clerk_takes',{p_company:cid(),p_staff_id:credentials.staffId,p_pin:credentials.pin})
+    :(await rpc('fs_storage_dashboard',{p_company:cid()})).stocktakes;
+  if(!host.isConnected)return;
+  host.querySelector('#fs-storage-history-inline')?.remove();
+  if(!(takes||[]).length)return;
+  const section=document.createElement('div');section.id='fs-storage-history-inline';
+  section.innerHTML='<h4>Storage Stock Takes</h4><table><thead><tr><th>Date</th><th>Storage</th><th>Status</th><th>Action</th></tr></thead><tbody>'+
+   (takes||[]).map(t=>'<tr><td>'+esc(t.stock_date)+'</td><td>'+esc((info.storages||[]).find(x=>x.id===t.storage_id)?.name||'Storage')+'</td><td>'+esc(t.status)+'</td><td>'+
+   (['Draft','Returned'].includes(t.status)?'<button type="button" class="btn" data-storage-continue="'+esc(t.id)+'">Continue</button>':(t.status==='Pending'&&manager())?'<button type="button" class="btn" data-storage-review="'+esc(t.id)+'">Review</button>':'')+
+   '</td></tr>').join('')+'</tbody></table>';
+  host.appendChild(section);
+  section.querySelectorAll('[data-storage-continue]').forEach(b=>b.onclick=()=>window.finsightOpenStorageTakeItem(b.dataset.storageContinue,credentials));
+  section.querySelectorAll('[data-storage-review]').forEach(b=>b.onclick=()=>window.finsightReviewStorageTake(b.dataset.storageReview));
+ }catch(e){console.warn('Storage stock-take history:',e.message)}
+};
+window.finsightOpenStorageTakeItem=async function(id,credentials){
+ clerkDetails=credentials||null;box().innerHTML='<div id="fs-storage-panel" style="padding:24px">Loading Stock Take…</div>';
+ try{await load();const item=(state.stocktakes||[]).find(x=>x.id===id);if(!item)throw Error('Stock Take not found');await stocktakeForm(item)}
+ catch(e){modal('Stock Take','<p class="fs-storage-msg">'+esc(formatErr(e))+'</p>')}
+};
+window.finsightReviewStorageTake=async function(id){
+ clerkDetails=null;box().innerHTML='<div id="fs-storage-panel" style="padding:24px">Loading Stock Take review…</div>';
+ try{await load();const item=(state.stocktakes||[]).find(x=>x.id===id);if(!item)throw Error('Stock Take not found');await reviewForm(item)}
+ catch(e){modal('Stock Take Review','<p class="fs-storage-msg">'+esc(formatErr(e))+'</p>')}
+};
+window.finsightExtendStockApprovalQueue=async function(host){
+ if(!host||!manager())return;
+ try{
+  const info=await rpc('fs_storage_status',{p_company:cid()});
+  if(!info?.activated)return;
+  const takes=(await rpc('fs_storage_dashboard',{p_company:cid()})).stocktakes.filter(t=>t.status==='Pending');
+  if(!host.isConnected)return;
+  host.querySelector('#fs-pending-storage-inline')?.remove();
+  if(!takes.length)return;
+  const section=document.createElement('div');section.id='fs-pending-storage-inline';
+  section.className='stock24-panel';section.innerHTML='<h3>Pending Storage Stock Takes</h3><table><thead><tr><th>Stock Date</th><th>Storage</th><th>Notes</th><th>Action</th></tr></thead><tbody>'+
+   takes.map(t=>'<tr><td>'+esc(t.stock_date)+'</td><td>'+esc((info.storages||[]).find(x=>x.id===t.storage_id)?.name||'Storage')+'</td><td>'+esc(t.note)+'</td><td><button type="button" class="btn" data-storage-review="'+esc(t.id)+'">Review</button></td></tr>').join('')+'</tbody></table>';
+  host.querySelector('#stock13review')?.before(section);
+  section.querySelectorAll('[data-storage-review]').forEach(b=>b.onclick=()=>window.finsightReviewStorageTake(b.dataset.storageReview));
+ }catch(e){console.warn('Storage stock-take review queue:',e.message)}
+};
+window.finsightRenderStorageVarianceInline=async function(host,storage,from,to){
+ if(!host)return;
+ host.textContent='Calculating storage variance…';
+ try{
+  const list=await rpc('fs_storage_variance',{p_company:cid(),p_storage:storage,p_from:from,p_to:to});
+  if(!host.isConnected)return;
+  const total=(list||[]).reduce((sum,l)=>sum+Number(l.value||0),0);
+  host.innerHTML='<div class="table-card" style="overflow:auto"><table class="inventory-recon-table" style="width:100%"><thead><tr><th>Date</th><th>Storage</th><th>Item</th><th>Expected Closing</th><th>Actual Closing</th><th>Variance</th><th>Avg Unit Cost</th><th>Variance Value</th></tr></thead><tbody>'+
+   (list||[]).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.storage_name)+'</td><td>'+esc(x.item)+'</td><td>'+num(x.expected)+'</td><td>'+num(x.actual)+'</td><td>'+num(x.variance)+'</td><td>'+cash(x.unit_cost)+'</td><td>'+cash(x.value)+'</td></tr>').join('')+
+   '<tr style="font-weight:bold;background:#eeeaf9"><td colspan="7">Total Variance Value</td><td>'+cash(total)+'</td></tr></tbody></table></div>'+
+   (!(list||[]).length?'<div class="empty-state">No approved storage stock takes for this period.</div>':'');
+ }catch(e){if(host.isConnected)host.textContent=formatErr(e)}
+};
+
 async function loadBell(){
  if(!manager()||!cid()||!db())return;
  try{alerts=await rpc('fs_storage_alerts',{p_company:cid()})||[]}catch(e){console.warn('Storage alerts:',e.message);return}
