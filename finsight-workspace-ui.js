@@ -136,10 +136,14 @@ function ensureInventoryActions(section,holder){
    actions.className='cogs-actions fs-ui-inventory-actions';
    holder.prepend(actions);
  }
+ // Retire the old entry buttons only; preserve existing stock data and COGS KPI labels.
+ for(const id of ['openingStockBtn','closingStockBtn']){
+   const retired=holder.querySelector('#'+id)||section.querySelector('#'+id);
+   if(retired)retired.remove();
+ }
  const specs=[
   ['stockItemsBtn','Purchase / Recipe Items',()=>window.openStockItemManagerV18593?.()],
   ['recipeManagerBtn','Menu Items & Recipes',()=>window.openRecipeManager?.()],
-  ['openingStockBtn','Opening Stock',()=>window.finsightOpenStockModal?.('opening')],
   ['inventoryMovementBtn','Inventory Movement',()=>window.finsightOpenInventoryMovement?.()],
   ['writeOffRecordsBtn','Write-Off Records',()=>{
     if(window.finsightOpenWriteOffRecords){window.finsightOpenWriteOffRecords();return;}
@@ -151,8 +155,7 @@ function ensureInventoryActions(section,holder){
   }],
   ['fsStorageOpen','Storages',()=>window.finsightOpenStorages?.()],
   ['fsSemiOpen','Semi-Finished Goods',()=>window.openSemiFinishedManager?.()],
-  ['fsSupplierPriceListBtn','Supplier Price List',()=>window.finsightOpenSupplierPriceList?.()],
-  ['closingStockBtn','Closing Stock',()=>window.finsightOpenStockModal?.('closing')]
+  ['fsSupplierPriceListBtn','Supplier Price List',()=>window.finsightOpenSupplierPriceList?.()]
  ];
  for(const [id,label,open] of specs){
    let control=actions.querySelector('#'+id);
