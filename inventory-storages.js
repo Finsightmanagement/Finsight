@@ -66,6 +66,7 @@ async function load(){
  db().from('stock_items').select('id,name,unit,unit_cost,is_active').eq('company_id',cid()).eq('is_active',true).order('name').limit(1000)
  ]);
  if(it.error)throw it.error;state=d;items=it.data||[];
+ if(clerkDetails){state.stocktakes=await rpc('fs_storage_clerk_takes',{p_company:cid(),p_staff_id:clerkDetails.staffId,p_pin:clerkDetails.pin})||[];}
 }
 function modal(title,body){
  box().innerHTML='<div id="fs-storage-panel"><div class="fs-storage-head"><h2>'+esc(title)+'</h2><button id="fs-storage-close">×</button></div><div class="fs-storage-content">'+body+'<p class="fs-storage-msg" id="fs-storage-msg"></p></div></div>';
@@ -195,7 +196,7 @@ function viewTakes(view){
 async function stocktakeForm(existing=null){
  if(!state?.settings?.activated_on)return message('Activate verified storage balances first.');
  let previous=[];
- if(existing){try{previous=await rpc('fs_storage_take_lines',{p_company:cid(),p_take:existing.id})||[]}catch(e){return message(e)}}
+ if(existing){try{previous=await rpc('fs_storage_take_lines',{p_company:cid(),p_take:existing.id,p_staff_id:clerkDetails?.staffId||null,p_pin:clerkDetails?.pin||null})||[]}catch(e){return message(e)}}
  // Keep existing rows and allow fresh count rows to be entered manually.
  const options=itemOpts();
  modal(existing?'Continue Storage Stock Take':'New Storage Stock Take','<div class="fs-storage-fields">'+
