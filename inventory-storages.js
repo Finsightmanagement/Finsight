@@ -250,6 +250,7 @@ function viewMovement(view){
   }catch(e){host.textContent=formatErr(e)}
  };
 }
+function showTakeList(){modal('Storage Stock Takes','<div id="fs-storage-view"></div>');viewTakes($('fs-storage-view'))}
 function viewTakes(view){
  let list=(state.stocktakes||[]).filter(x=>manager()||clerkDetails&&(!x.staff_id||x.staff_id===clerkDetails.staffId));
  view.innerHTML=notActive()+'<div class="fs-storage-actions"><button id="fs-take-new" class="fs-storage-primary">+ New Storage Stock Take</button></div>'+
@@ -262,7 +263,7 @@ function viewTakes(view){
  document.querySelectorAll('[data-fs-t-review]').forEach(b=>b.onclick=()=>reviewForm(list.find(x=>x.id===b.dataset.fsTReview)));
  if($('fs-storage-post-close'))$('fs-storage-post-close').onclick=()=>{
  modal('Consolidate Approved Stock Takes','<div class="fs-storage-banner">All active storages must have approved complete physical counts on the same date. Once posted, their summed quantities become the official company closing stock and feed the existing COGS/P&L.</div><div class="fs-storage-fields">'+field('Closing Stock Date','fs-consolidate-date',date(),'date')+'</div><div class="fs-storage-foot"><button class="fs-storage-primary" id="fs-consolidate-post">Post Consolidated Closing</button></div>');
- $('fs-consolidate-post').onclick=()=>{if(!confirm('Post official consolidated closing stock for this date? This updates the existing company-wide inventory and P&L.'))return;execute(()=>rpc('fs_storage_post_consolidated',{p_company:cid(),p_date:ctrl('fs-consolidate-date')}),()=>{activeTab='takes';main()})};
+ $('fs-consolidate-post').onclick=()=>{if(!confirm('Post official consolidated closing stock for this date? This updates the existing company-wide inventory and P&L.'))return;execute(()=>rpc('fs_storage_post_consolidated',{p_company:cid(),p_date:ctrl('fs-consolidate-date')}),()=>{showTakeList();document.dispatchEvent(new Event('finsight:storage-stocktake-updated'))})};
  };
 }
 async function stocktakeForm(existing=null){
@@ -286,7 +287,7 @@ async function stocktakeForm(existing=null){
  if(rows.some(x=>!Number.isFinite(x.quantity)||x.quantity<0))return message('Invalid quantity.');
  if(action==='submit'&&!confirm('Submit this storage stock take for approval?'))return;
  const args={p_company:cid(),p_storage:ctrl('fs-take-storage'),p_stock_date:ctrl('fs-take-date'),p_note:ctrl('fs-take-note'),p_rows:rows,p_action:action,p_id:existing?.id||null,p_staff_id:clerkDetails?.staffId||null,p_pin:clerkDetails?.pin||null};
- execute(()=>rpc('fs_storage_take_save',args),()=>{activeTab='takes';main()});
+ execute(()=>rpc('fs_storage_take_save',args),()=>{showTakeList();document.dispatchEvent(new Event('finsight:storage-stocktake-updated'))});
  };
  $('fs-take-save').onclick=doSave('draft');$('fs-take-submit').onclick=doSave('submit');
 }
@@ -309,11 +310,11 @@ async function reviewForm(record){
  '<div class="fs-storage-table"><table><thead><tr><th>Purchase Item</th><th>Expected</th><th>Physical</th><th>Variance Qty</th><th>Variance Value</th></tr></thead><tbody>'+
  table+'<tr style="font-weight:700;background:#f0ecf8"><td colspan="4" style="text-align:right">Total Variance Value</td><td>'+cash(varianceTotal)+'</td></tr></tbody></table></div>'+
  '<div class="fs-storage-fields">'+field('Review Notes / Return Reason','fs-take-review-note')+'</div><div class="fs-storage-foot"><button id="fs-take-return">Return to Clerk</button><button id="fs-take-approve" class="fs-storage-primary">Approve Stock Take</button></div>');
- const perform=action=>()=>{const note=ctrl('fs-take-review-note');if(action==='return'&&!note.trim())return message('Enter return reason.');if(!confirm(action==='approve'?'Approve physical count for this storage?':'Return count to Clerk?'))return;execute(()=>rpc('fs_storage_take_review',{p_company:cid(),p_take:record.id,p_action:action,p_note:note}),()=>{activeTab='takes';main()})};
+ const perform=action=>()=>{const note=ctrl('fs-take-review-note');if(action==='return'&&!note.trim())return message('Enter return reason.');if(!confirm(action==='approve'?'Approve physical count for this storage?':'Return count to Clerk?'))return;execute(()=>rpc('fs_storage_take_review',{p_company:cid(),p_take:record.id,p_action:action,p_note:note}),()=>{showTakeList();document.dispatchEvent(new Event('finsight:storage-stocktake-updated'))})};
  $('fs-take-return').onclick=perform('return');$('fs-take-approve').onclick=perform('approve');
 }
 window.finsightOpenStorages=async()=>{clerkDetails=null;activeTab='balances';box().innerHTML='<div id="fs-storage-panel" style="padding:24px">Loading Storages…</div>';try{await load();main()}catch(e){modal('Storages','<p class="fs-storage-msg">'+esc(formatErr(e))+'</p>')}};
-window.finsightOpenStorageTake=async credentials=>{clerkDetails=credentials||null;activeTab='takes';box().innerHTML='<div id="fs-storage-panel" style="padding:24px">Loading Storage Stock Takes…</div>';try{await load();modal('Storage Stock Takes','<div id="fs-storage-view"></div>');viewTakes($('fs-storage-view'))}catch(e){modal('Storages',esc(formatErr(e)))}};
+window.finsightOpenStorageTake=async credentials=>{clerkDetails=credentials||null;activeTab='takes';box().innerHTML='<div id="fs-storage-panel" style="padding:24px">Loading Storage Stock Takes…</div>';try{await load();showTakeList()}catch(e){modal('Storages',esc(formatErr(e)))}};
 async function loadBell(){
  if(!manager()||!cid()||!db())return;
  try{alerts=await rpc('fs_storage_alerts',{p_company:cid()})||[]}catch(e){console.warn('Storage alerts:',e.message);return}
