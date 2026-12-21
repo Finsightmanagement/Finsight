@@ -7517,6 +7517,21 @@ function enhanceVarianceControls(){
     const d=document.createElement('div');d.className='field';d.innerHTML='<label>Specific Item</label><select class="input" id="varianceItemFilter"><option value="">All Selected Items</option></select>';
     filters.insertBefore(d,q('#applyVarianceFix'));
   }
+  if(!q('#varianceStorageFilter')){
+    const wrap=document.createElement('div');wrap.className='field';
+    wrap.innerHTML='<label>Storage</label><select class="input" id="varianceStorageFilter"><option value="">All Storages (Consolidated)</option></select>';
+    filters.insertBefore(wrap,q('#applyVarianceFix'));
+    const storageSelect=q('#varianceStorageFilter');
+    storageSelect.onchange=()=>renderVarianceFiltered();
+    (async()=>{
+      const sb=window.finsightSupabase,c=window.finsightOnline?.companyId;
+      if(!sb||!c)return;
+      const {data,error}=await sb.rpc('fs_storage_status',{p_company:c});
+      if(error||!data?.activated||!storageSelect.isConnected)return;
+      storageSelect.innerHTML='<option value="">All Storages (Consolidated)</option>'+
+        (data.storages||[]).map(st=>'<option value="'+esc(st.id)+'">'+esc(st.name)+'</option>').join('');
+    })();
+  }
   const sel=q('#varianceItemFilter');
   const old=sel.value;
   sel.innerHTML='<option value="">All Selected Items</option>'+((state.stockItems||[]).map(x=>`<option value="${esc(x.id||x.name)}">${esc(x.name)}</option>`).join(''));
@@ -7549,6 +7564,26 @@ function renderVarianceFiltered(){
   let f=q('#varianceFromFix')?.value||q('#dashboardFrom')?.value||'',t=q('#varianceToFix')?.value||q('#dashboardTo')?.value||'';
   if(f&&t&&f>t)[f,t]=[t,f];
   const scope=q('#varianceScopeFilter')?.value||'closing',specific=q('#varianceItemFilter')?.value||'';
+  const storage=q('#varianceStorageFilter')?.value||'';
+  const existingTable=q('#stockVarianceRowsFix')?.closest('table');
+  const existingKpis=q('#varianceKpisFix');
+  let storageHost=q('#fs-storage-variance-current');
+  if(storage){
+    if(existingTable)existingTable.style.display='none';
+    if(existingKpis)existingKpis.style.display='none';
+    if(!storageHost&&existingTable){
+      storageHost=document.createElement('div');
+      storageHost.id='fs-storage-variance-current';
+      existingTable.after(storageHost);
+    }
+    if(storageHost&&window.finsightRenderStorageVarianceInline){
+      window.finsightRenderStorageVarianceInline(storageHost,storage,f,t);
+    }
+    return;
+  }
+  if(existingTable)existingTable.style.display='';
+  if(existingKpis)existingKpis.style.display='';
+  if(storageHost)storageHost.remove();
   let rows=(state.stockItems||[]).map(si=>{
     const priorClosing=(state.stock?.closing||[]).filter(x=>!f||x.date<f);
     const initialOpening=(state.stock?.opening||[]).filter(x=>!f||x.date<=f);
