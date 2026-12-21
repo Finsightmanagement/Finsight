@@ -59,7 +59,7 @@ function render(){
    card('Last Physical Stock Take',all.lastPhysical)+
    '</div>'+
    '<div class="card panel" style="padding:12px 16px;margin-bottom:12px"><b>Movement reconciliation</b>'+
-   '<div style="margin-top:5px">Opening + Purchases − Recipe Consumption + Stock Take Adjustments = Closing Balance</div>'+
+   '<div style="margin-top:5px">'+(byId('fsMoveStorage')?.value?'Opening + Purchases + Transfers In − Transfers Out − Recipe Consumption − Write-Offs + Stock Take Adjustments = Closing Balance':'Opening + Purchases − Recipe Consumption + Stock Take Adjustments = Closing Balance')+'</div>'+
    '<div class="small-note" style="margin-top:5px">Stock Take is a physical count, not a purchase or consumption transaction. Only the difference between the expected balance and actual count is posted here as an adjustment. Positive adjustments add stock; negative adjustments reduce stock.'+
    (d.opening==null?' This period has no established opening physical balance; amounts before the first stock take cannot be reconciled to a known opening quantity.':'')+
    '</div></div>'+
@@ -84,10 +84,20 @@ async function refresh(){
  const my=++token;const button=byId('fsMoveRefresh');
  button.disabled=true;notify('Loading inventory movement…');
  try{
-   const {data,error}=await db().rpc('get_inventory_movement',{p_company:company(),p_stock_item:item,p_from:from,p_to:to});
+   const storage=byId('fsMoveStorage')?.value||'';
+   const {data,error}=await db().rpc(storage?'fs_storage_movement':'get_inventory_movement',
+     storage?{p_company:company(),p_storage:storage,p_item:item,p_from:from,p_to:to}
+       :{p_company:company(),p_stock_item:item,p_from:from,p_to:to});
    if(error)throw error;
    if(my!==token)return;
-   report=data;render();notify((data.count||0)+' movement'+(data.count===1?'':'s')+' loaded.');
+   if(storage){
+     report={...data,rows:(data.rows||[]).map(r=>({...r,
+       type:r.type==='Recipe Consumption'?'Consumption':r.type==='Stock Take Adjustment'?'Stock Take':r.type,
+       particulars:r.type,details:data.storage,physical:null,
+       adjustment:r.type==='Stock Take Adjustment'?(Number(r.in||0)-Number(r.out||0)):null
+     })),count:(data.rows||[]).length};
+   }else report=data;
+   render();notify((report.count||0)+' movement'+(report.count===1?'':'s')+' loaded.');
  }catch(e){if(my===token){report=null;render();notify('Unable to load movement: '+(e.message||e));}}
  finally{if(my===token)button.disabled=false;}
 }
@@ -117,10 +127,11 @@ async function open(){
  window.openModal('Inventory Movement','',`
   <div class="card panel" style="padding:16px">
    <div style="display:flex;align-items:end;gap:12px;flex-wrap:wrap">
+    <div class="field" style="flex:1 1 200px"><label for="fsMoveStorage">Storage</label><select class="input" id="fsMoveStorage"><option value="">All Storages (Consolidated)</option></select></div>
     <div class="field" style="flex:2 1 260px"><label for="fsMoveItem">Stock Item</label><select class="input" id="fsMoveItem"><option value="">Please select a stock item</option></select></div>
     <div class="field" style="flex:1 1 130px"><label for="fsMoveFrom">From</label><input class="input" type="date" id="fsMoveFrom" value="${month}"></div>
     <div class="field" style="flex:1 1 130px"><label for="fsMoveTo">To</label><input class="input" type="date" id="fsMoveTo" value="${date}"></div>
-    <div class="field" style="flex:1 1 135px"><label for="fsMoveType">Movement Type</label><select class="input" id="fsMoveType"><option value="All">All Movements</option><option value="Purchase">Purchases</option><option value="Consumption">Consumption</option><option value="Stock Take">Stock Take</option></select></div>
+    <div class="field" style="flex:1 1 135px"><label for="fsMoveType">Movement Type</label><select class="input" id="fsMoveType"><option value="All">All Movements</option><option value="Purchase">Purchases</option><option value="Consumption">Consumption</option><option value="Stock Take">Stock Take</option><option value="Transfer In">Transfer In</option><option value="Transfer Out">Transfer Out</option><option value="Write-Off">Write-Off</option></select></div>
     <button type="button" class="btn primary" id="fsMoveRefresh">Refresh</button>
     <button type="button" class="btn" id="fsMovePdf" disabled>PDF</button>
     <button type="button" class="btn" id="fsMoveExcel" disabled>Excel</button>
@@ -129,6 +140,7 @@ async function open(){
   </div><div id="fsMoveResults"><div class="empty-state">Please select a stock item.</div></div>`);
  byId('fsMoveRefresh').onclick=refresh;
  byId('fsMoveItem').onchange=refresh;
+ byId('fsMoveStorage').onchange=refresh;
  byId('fsMoveFrom').onchange=refresh;
  byId('fsMoveTo').onchange=refresh;
  byId('fsMoveType').onchange=render;
@@ -136,9 +148,10 @@ async function open(){
  byId('fsMoveExcel').onclick=exportExcel;
  notify('Select a stock item to view its purchases, consumption and stock takes.');
  try{
-   const list=await items();
+   const [list,storages]=await Promise.all([items(),db().rpc('fs_storage_status',{p_company:company()})]);
    const selector=byId('fsMoveItem');if(!selector)return;
    selector.innerHTML='<option value="">Please select a stock item</option>'+list.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+(x.is_active===false?' (Inactive)':'')+'</option>').join('');
+   if(!storages.error&&storages.data?.activated){byId('fsMoveStorage').innerHTML='<option value="">All Storages (Consolidated)</option>'+storages.data.storages.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('')}
  }catch(e){notify('Unable to load stock items: '+(e.message||e));}
 }
 window.finsightOpenInventoryMovement=open;
