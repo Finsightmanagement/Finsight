@@ -3398,7 +3398,7 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
   'use strict';
   const SUPABASE_URL='https://kwyvytwyhslhmdqtfrkf.supabase.co';
   const SUPABASE_PUBLISHABLE_KEY='sb_publishable_jEMjFFLw8D3DfbCdtD7fGg_cxKK9SbR';
-  const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:true}});
   window.finsightSupabase=sb;
   window.finsightOnline={client:sb,companyId:null,profile:null,phase:'Phase 1'};
   const gate=document.getElementById('onlineAuthGate'), loginBtn=document.getElementById('onlineLoginBtn'), emailEl=document.getElementById('onlineEmail'), passEl=document.getElementById('onlinePassword'), errEl=document.getElementById('onlineLoginError'), statusBar=document.getElementById('onlineStatusBar'), statusDot=document.getElementById('onlineStatusDot'), onlineUser=document.getElementById('onlineUser'), signoutBtn=document.getElementById('onlineSignoutBtn');
@@ -3654,11 +3654,44 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
     cloudRefreshQueue=task.catch(()=>{cloudRows.clear();});
     return task;
   };
-  async function signIn(){errEl.textContent='';loginBtn.disabled=true;loginBtn.textContent='Signing in…';try{const email=emailEl.value.trim(),password=passEl.value;if(!email||!password)throw new Error('Enter your email and password.');const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await loadCloudState()}catch(e){fail(e.message||String(e))}finally{loginBtn.disabled=false;loginBtn.textContent='Sign In'}}
+  async function signIn(){errEl.textContent='';loginBtn.disabled=true;loginBtn.textContent='Signing in…';try{const email=emailEl.value.trim(),password=passEl.value;if(!email||!password)throw new Error('Enter your email and password.');const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await loadCloudState();enableIdleTimeout()}catch(e){fail(e.message||String(e))}finally{loginBtn.disabled=false;loginBtn.textContent='Sign In'}}
+  // A browser refresh starts a new login: never reuse the previous browser-stored session.
+  try{localStorage.removeItem('sb-kwyvytwyhslhmdqtfrkf-auth-token')}catch(_){}
+  const FS_IDLE_MS=60*60*1000;
+  let lastActivity=Date.now(),idleEnabled=false,idleTimedOut=false;
+  const recordActivity=()=>{if(idleEnabled&&!idleTimedOut)lastActivity=Date.now()};
+  ['pointerdown','keydown','wheel','touchstart'].forEach(name=>
+    document.addEventListener(name,recordActivity,{passive:true,capture:true}));
+  function enableIdleTimeout(){idleTimedOut=false;idleEnabled=true;lastActivity=Date.now()}
+  async function expireIdleSession(){
+    if(!idleEnabled||idleTimedOut)return;
+    idleTimedOut=true;idleEnabled=false;
+    // Block any further interaction before signing out.
+    gate.classList.remove('hidden');gate.style.display='grid';
+    document.body.classList.add('online-loading');
+    errEl.textContent='Session time out, Please refresh page';
+    errEl.style.color='#b91c1c';
+    loginBtn.disabled=true;emailEl.disabled=true;passEl.disabled=true;
+    let refresh=document.getElementById('fsTimeoutRefresh');
+    if(!refresh){
+      refresh=document.createElement('button');refresh.id='fsTimeoutRefresh';
+      refresh.type='button';refresh.className='btn primary';
+      refresh.textContent='Refresh Page';
+      loginBtn.parentNode.appendChild(refresh);
+      refresh.addEventListener('click',()=>location.reload());
+    }
+    try{await sb.auth.signOut({scope:'local'})}catch(e){console.warn('Session sign-out:',e)}
+  }
+  const fsIdleCheck=setInterval(()=>{
+    if(idleEnabled&&!idleTimedOut&&Date.now()-lastActivity>=FS_IDLE_MS)expireIdleSession();
+  },15000);
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&idleEnabled&&Date.now()-lastActivity>=FS_IDLE_MS)expireIdleSession();
+  });
   loginBtn.addEventListener('click',signIn);passEl.addEventListener('keydown',e=>{if(e.key==='Enter')signIn()});signoutBtn.addEventListener('click',async()=>{await sb.auth.signOut();location.reload()});
   if(window.finsightPasswordRecovery)window.finsightPasswordRecovery.attach(sb,gate);
   window.FINSIGHT_ONLINE_PHASE1=true;
-  (async()=>{try{const {data:{session}}=await sb.auth.getSession();if(session && !window.finsightPasswordRecovery?.isActive()){gate.classList.remove('hidden');errEl.style.color='#475569';errEl.textContent='Signing you in…';loginBtn.disabled=true;emailEl.disabled=true;passEl.disabled=true;await loadCloudState();}else{document.body.classList.remove('online-loading');gate.classList.remove('hidden');statusBar.style.display='none'}}catch(e){document.body.classList.remove('online-loading');gate.classList.remove('hidden');fail(e.message||String(e))}})();
+  (async()=>{try{const {data:{session}}=await sb.auth.getSession();if(session && window.finsightPasswordRecovery?.isActive()){document.body.classList.remove('online-loading');gate.classList.remove('hidden');statusBar.style.display='none'}else{document.body.classList.remove('online-loading');gate.classList.remove('hidden');statusBar.style.display='none'}}catch(e){document.body.classList.remove('online-loading');gate.classList.remove('hidden');fail(e.message||String(e))}})();
 })();
 </script>
 
