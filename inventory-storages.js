@@ -20,7 +20,8 @@ function setup(){
  let css=document.createElement('style');css.id='fs-storage-style';css.textContent=`
 #fs-storage-overlay{position:fixed;inset:0;z-index:29990;background:#1d163d91;display:flex;align-items:center;justify-content:center;padding:clamp(6px,1.2vw,16px)}
 #fs-storage-overlay *{box-sizing:border-box}
-#fs-storage-panel{width:min(1720px,99.5vw);height:calc(100dvh - 24px);max-height:calc(100dvh - 12px);overflow:auto;background:var(--card,#fff);color:var(--text,#232038);border-radius:12px;box-shadow:0 20px 60px #10102050}
+#fs-storage-panel{width:min(1100px,98vw);max-height:calc(100dvh - 24px);overflow:auto;background:var(--card,#fff);color:var(--text,#232038);border-radius:12px;box-shadow:0 20px 60px #10102050}
+#fs-storage-panel.fs-storage-workspace{width:min(1720px,99.5vw);height:calc(100dvh - 24px);max-height:calc(100dvh - 12px)}
 .fs-storage-head{background:#eae5f7;color:#352a52;padding:16px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .fs-storage-head h2{font-size:20px;margin:0}.fs-storage-content{padding:22px 26px;min-height:calc(100% - 75px)}
 .fs-storage-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
@@ -70,7 +71,7 @@ async function load(){
  if(clerkDetails){state.stocktakes=await rpc('fs_storage_clerk_takes',{p_company:cid(),p_staff_id:clerkDetails.staffId,p_pin:clerkDetails.pin})||[];}
 }
 function modal(title,body){
- box().innerHTML='<div id="fs-storage-panel"><div class="fs-storage-head"><h2>'+esc(title)+'</h2><button id="fs-storage-close">×</button></div><div class="fs-storage-content">'+body+'<p class="fs-storage-msg" id="fs-storage-msg"></p></div></div>';
+ box().innerHTML='<div id="fs-storage-panel" class="'+(title==='Storages'?'fs-storage-workspace':'')+'"><div class="fs-storage-head"><h2>'+esc(title)+'</h2><button id="fs-storage-close">×</button></div><div class="fs-storage-content">'+body+'<p class="fs-storage-msg" id="fs-storage-msg"></p></div></div>';
  $('fs-storage-close').onclick=close;
 }
 function message(e){const m=$('fs-storage-msg');if(m)m.textContent=formatErr(e)}
@@ -210,45 +211,6 @@ function bulkReorderForm(){
    execute(()=>rpc('fs_storage_reorder_bulk',{p_company:cid(),p_storage:ctrl('fs-bulk-storage'),p_rows:rows}),()=>{activeTab='reorder';main()});
   };
  };render(opts()[0].value);
-}
-function viewVariance(view){
- view.innerHTML=notActive()+'<div class="fs-storage-fields">'+
- select('Storage','fs-variance-storage',[{value:'',label:'All Storages'},...opts()])+
- field('From','fs-variance-from',date().slice(0,8)+'01','date')+
- field('To','fs-variance-to',date(),'date')+'</div>'+
- '<div class="fs-storage-actions"><button id="fs-variance-apply" class="fs-storage-primary">Apply Filters</button></div>'+
- '<div id="fs-variance-result" class="fs-storage-table">Select a period to view approved storage variances.</div>';
- $('fs-variance-apply').onclick=async()=>{
-  const host=$('fs-variance-result');host.textContent='Calculating storage variance…';
-  try{
-   const data=await rpc('fs_storage_variance',{p_company:cid(),p_storage:ctrl('fs-variance-storage')||null,p_from:ctrl('fs-variance-from'),p_to:ctrl('fs-variance-to')});
-   const total=(data||[]).reduce((sum,x)=>sum+Number(x.value||0),0);
-   host.innerHTML='<table><thead><tr><th>Date</th><th>Storage</th><th>Item</th><th>Expected</th><th>Physical</th><th>Variance Qty</th><th>Unit Cost</th><th>Variance Value</th></tr></thead><tbody>'+
-   (data||[]).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.storage_name)+'</td><td>'+esc(x.item)+'</td><td>'+num(x.expected)+' '+esc(x.unit)+'</td><td>'+num(x.actual)+'</td><td>'+num(x.variance)+'</td><td>'+cash(x.unit_cost)+'</td><td>'+cash(x.value)+'</td></tr>').join('')+
-   '<tr style="font-weight:700;background:#f0ecf8"><td colspan="7" style="text-align:right">Total Variance Value</td><td>'+cash(total)+'</td></tr></tbody></table>';
-  }catch(e){host.textContent=formatErr(e)}
- };
-}
-function viewMovement(view){
- if(!opts().length||!items.length){view.textContent='Create a storage and Purchase Items first.';return;}
- view.innerHTML=notActive()+'<div class="fs-storage-fields">'+
- select('Storage','fs-movement-storage',opts())+
- select('Purchase Item','fs-movement-item',itemOpts())+
- field('From','fs-movement-from',date().slice(0,8)+'01','date')+
- field('To','fs-movement-to',date(),'date')+'</div>'+
- '<div class="fs-storage-actions"><button class="fs-storage-primary" id="fs-movement-apply">View Movement</button></div>'+
- '<div id="fs-movement-results" class="fs-storage-table">Select a storage, item and date range.</div>';
- $('fs-movement-apply').onclick=async()=>{
-  const host=$('fs-movement-results');host.textContent='Loading storage movements…';
-  try{
-   const d=await rpc('fs_storage_movement',{p_company:cid(),p_storage:ctrl('fs-movement-storage'),
-    p_item:ctrl('fs-movement-item'),p_from:ctrl('fs-movement-from'),p_to:ctrl('fs-movement-to')});
-   host.innerHTML='<div class="fs-storage-banner"><b>'+esc(d.storage)+' — '+esc(d.item)+'</b><p>Opening balance: '+num(d.opening)+' '+esc(d.unit)+'</p></div>'+
-   '<table><thead><tr><th>Date</th><th>Particulars</th><th>Reference</th><th>In</th><th>Out</th><th>Balance</th></tr></thead><tbody>'+
-   (d.rows||[]).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.reference)+'</td><td>'+num(x.in)+'</td><td>'+num(x.out)+'</td><td>'+num(x.balance)+'</td></tr>').join('')+
-   '<tr style="font-weight:700;background:#f0ecf8"><td colspan="3">Totals / Closing</td><td>'+num(d.total_in)+'</td><td>'+num(d.total_out)+'</td><td>'+num(d.closing)+'</td></tr></tbody></table>';
-  }catch(e){host.textContent=formatErr(e)}
- };
 }
 function showTakeList(){modal('Storage Stock Takes','<div id="fs-storage-view"></div>');viewTakes($('fs-storage-view'))}
 function viewTakes(view){
