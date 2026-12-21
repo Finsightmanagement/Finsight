@@ -118,7 +118,7 @@ function viewSetup(view){
  view.innerHTML='<div class="fs-storage-banner">Opening allocations must match verified company stock. Transfers and alerts start after activation. No historical P&L entries are changed.</div>'+
  '<div class="fs-storage-actions"><button id="fs-storage-add-location">+ Add Storage</button></div>'+
  '<div class="fs-storage-table"><table><thead><tr><th>Storage</th><th>Status</th><th>Allocated Lines</th></tr></thead><tbody>'+
- (state.storages||[]).map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+(x.is_active?'Active':'Inactive')+'</td><td>'+((state.balances||[]).filter(y=>y.storage_id===x.id).length)+'</td></tr>').join('')+
+ (state.storages||[]).map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+(x.is_active?'Active':'Inactive')+'</td><td>'+((state.openings||[]).filter(y=>y.storage_id===x.id).length)+'</td></tr>').join('')+
  '</tbody></table></div><h3>Opening Setup</h3>'+
  (active?'<div class="fs-storage-banner"><b>Activated from '+esc(ss.activated_on)+'.</b> Receiving: '+esc(storageBy(ss.default_receiving))+'. Consumption: '+esc(storageBy(ss.default_consuming))+'. Opening allocations are locked.</div>':
  '<div class="fs-storage-fields">'+field('Opening Date','fs-storage-cutover',date(),'date')+select('Initial Storage','fs-storage-default',opts())+'</div>'+
@@ -142,6 +142,8 @@ function allocateForm(){
  modal('Allocate Opening Stock','<div class="fs-storage-banner">Move part of an item opening balance from one storage to another. Set each storage quantity; FinSight will check the company-wide total at activation.</div>'+
  '<div class="fs-storage-fields">'+select('Storage','fs-allocate-storage',opts())+select('Item','fs-allocate-item',itemOpts())+field('Quantity','fs-allocate-qty','0','number')+'</div>'+
  '<div class="fs-storage-foot"><button class="fs-storage-primary" id="fs-allocate-save">Save Opening Allocation</button></div>');
+ const updateOpening=()=>{const line=(state.openings||[]).find(x=>x.storage_id===ctrl('fs-allocate-storage')&&x.stock_item_id===ctrl('fs-allocate-item'));$('fs-allocate-qty').value=line?.quantity??0};
+ $('fs-allocate-storage').onchange=updateOpening;$('fs-allocate-item').onchange=updateOpening;updateOpening();
  $('fs-allocate-save').onclick=()=>execute(()=>rpc('fs_storage_set_opening',{p_company:cid(),p_storage:ctrl('fs-allocate-storage'),p_rows:[{stock_item_id:ctrl('fs-allocate-item'),quantity:Number(ctrl('fs-allocate-qty'))}]}),()=>{activeTab='setup';main()});
 }
 function transferForm(){
