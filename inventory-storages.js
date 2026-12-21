@@ -11,6 +11,7 @@ const db=()=>window.finsightSupabase;
 const cid=()=>window.finsightOnline?.companyId||window.finsightOnline?.company?.id;
 const role=()=>String(window.finsightOnline?.role||window.finsightOnline?.profile?.role||'').toLowerCase();
 const manager=()=>['owner','admin','accountant'].includes(role());
+const officialApprover=()=>['owner','admin'].includes(role());
 let state=null,items=[],activeTab='balances',clerkDetails=null,alerts=[],bellTimer=null,storeFilter='',busy=false;
 const storageBy=id=>(state?.storages||[]).find(x=>x.id===id)?.name||'Storage';
 const byItem=id=>items.find(x=>x.id===id)?.name||'Purchase Item';
@@ -258,7 +259,7 @@ function viewTakes(view){
  '<div class="fs-storage-table"><table><thead><tr><th>Stock Date</th><th>Storage</th><th>Status</th><th>Note</th><th>Action</th></tr></thead><tbody>'+
  list.map(t=>'<tr><td>'+esc(t.stock_date)+'</td><td>'+esc(storageBy(t.storage_id))+'</td><td>'+esc(t.status)+'</td><td>'+esc(t.note)+'</td><td>'+((t.status==='Draft'||t.status==='Returned')?'<button data-fs-t-edit="'+esc(t.id)+'">Continue</button>':(t.status==='Pending'&&manager())?'<button data-fs-t-review="'+esc(t.id)+'">Review</button>':'')+'</td></tr>').join('')+
  '</tbody></table></div>'+
- (manager()?'<div class="fs-storage-foot"><button id="fs-storage-post-close">Post Consolidated Closing Stock</button></div>':'');
+ (officialApprover()?'<div class="fs-storage-foot"><button id="fs-storage-post-close">Post Consolidated Closing Stock</button></div>':'');
  $('fs-take-new').onclick=()=>stocktakeForm();
  document.querySelectorAll('[data-fs-t-edit]').forEach(b=>b.onclick=()=>stocktakeForm(list.find(x=>x.id===b.dataset.fsTEdit)));
  document.querySelectorAll('[data-fs-t-review]').forEach(b=>b.onclick=()=>reviewForm(list.find(x=>x.id===b.dataset.fsTReview)));
