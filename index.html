@@ -7832,7 +7832,7 @@ async function openReconciliation(existing=null,viewOnly=false){
      <button class="btn" type="button" id="irStockCsv">Upload Stock Take CSV</button>
    </div>`}
  </div>
- ${viewOnly?'<div id="irVariancePicker" class="card panel" style="margin-top:14px;padding:14px"><div class="empty-state">Loading variance selection…</div></div>':''}
+ ${viewOnly?'<div class="field" style="max-width:360px;margin-top:14px"><label>Variance Storage</label><select class="input" id="irVarianceStorage"><option value="">All Storages (Consolidated)</option></select></div><div id="irVariancePicker" class="card panel" style="margin-top:14px;padding:14px"><div class="empty-state">Loading variance selection…</div></div>':''}
  <div id="irCalculation" style="margin-top:16px"></div>
  <div class="modal-actions">
    ${viewOnly?'<button class="btn" type="button" id="irExportPdf" style="display:none">Export PDF</button><button class="btn" type="button" id="irExportExcel" style="display:none">Export Excel</button>':''}
@@ -7854,9 +7854,29 @@ async function openReconciliation(existing=null,viewOnly=false){
    q('#irStockCsv').onclick=()=>window.finsightUploadStockTakeCsv?.();
  }
  let calculated=null, displayedCalculated=null;
+ if(viewOnly){
+   const storagePicker=q('#irVarianceStorage');
+   if(storagePicker){
+     window.finsightSupabase?.rpc('fs_storage_status',{p_company:cid()}).then(({data,error})=>{
+       if(error||!data?.activated||!storagePicker.isConnected)return;
+       storagePicker.innerHTML='<option value="">All Storages (Consolidated)</option>'+
+         (data.storages||[]).map(st=>'<option value="'+esc(st.id)+'">'+esc(st.name)+'</option>').join('');
+     }).catch(()=>{});
+     storagePicker.onchange=()=>{updateVarianceReport();renderVariancePicker()};
+   }
+ }
  const varianceChoices=new Map();
  let varianceLoaded=false, varianceDirty=false;
  function updateVarianceReport(){
+   if(viewOnly&&q('#irVarianceStorage')?.value){
+     displayedCalculated=[];
+     const host=q('#irCalculation');
+     q('#irExportPdf').style.display='none';q('#irExportExcel').style.display='none';
+     if(host&&window.finsightRenderStorageVarianceInline){
+       window.finsightRenderStorageVarianceInline(host,q('#irVarianceStorage').value,q('#irDate').value,q('#irDate').value);
+     }
+     return;
+   }
    displayedCalculated=(calculated||[]).filter(r=>varianceChoices.get(String(r.stock_item_id))===true);
    const host=q('#irCalculation');
    if(!displayedCalculated.length){
@@ -7873,6 +7893,8 @@ async function openReconciliation(existing=null,viewOnly=false){
  function renderVariancePicker(){
    const host=q('#irVariancePicker');
    if(!host||!viewOnly)return;
+   host.style.display=q('#irVarianceStorage')?.value?'none':'';
+   if(q('#irVarianceStorage')?.value)return;
    const rows=calculated||[];
    host.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
       <div><b>Show Variance — This Stock Take Only</b><div class="small-note">Choose which counted items show variance for this reconciliation. Physical counts and COGS remain unchanged.</div></div>
