@@ -79,14 +79,15 @@ async function execute(action,success){
  try{await action();await load();if(typeof success==='function')success();else{activeTab='balances';main()}}
  catch(e){message(e)}finally{busy=false;buttons.forEach(x=>{if(x.isConnected)x.disabled=false});loadBell().catch(()=>{})}
 }
-const pill=(s,isactive)=>'<button type="button" class="'+(isactive?'fs-storage-primary':'')+'" data-fs-tab="'+s+'">'+({balances:'Stock Balances',transfers:'Transfer History',takes:'Stock Takes',variance:'Variance Report',reorder:'Reorder Levels',setup:'Setup'}[s])+'</button>';
+const pill=(s,isactive)=>'<button type="button" class="'+(isactive?'fs-storage-primary':'')+'" data-fs-tab="'+s+'">'+({balances:'Stock Balances',transfers:'Transfer History',movements:'Inventory Movement',takes:'Stock Takes',variance:'Variance Report',reorder:'Reorder Levels',setup:'Setup'}[s])+'</button>';
 function main(){
- let tabs=['balances','transfers','takes','variance','reorder','setup'];if(!manager())tabs=['balances','takes'];
+ let tabs=['balances','transfers','movements','takes','variance','reorder','setup'];if(!manager())tabs=['balances','takes'];
  modal('Storages','<div class="fs-storage-actions">'+tabs.map(t=>pill(t,activeTab===t)).join('')+'</div><div id="fs-storage-view"></div>');
  document.querySelectorAll('[data-fs-tab]').forEach(b=>b.onclick=()=>{activeTab=b.dataset.fsTab;main()});
  const view=$('fs-storage-view');if(!view)return;
  if(activeTab==='setup')viewSetup(view);
  else if(activeTab==='transfers')viewTransfers(view);
+ else if(activeTab==='movements')viewMovement(view);
  else if(activeTab==='takes')viewTakes(view);
  else if(activeTab==='variance')viewVariance(view);
  else if(activeTab==='reorder')viewReorder(view);
@@ -227,6 +228,27 @@ function viewVariance(view){
    host.innerHTML='<table><thead><tr><th>Date</th><th>Storage</th><th>Item</th><th>Expected</th><th>Physical</th><th>Variance Qty</th><th>Unit Cost</th><th>Variance Value</th></tr></thead><tbody>'+
    (data||[]).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.storage_name)+'</td><td>'+esc(x.item)+'</td><td>'+num(x.expected)+' '+esc(x.unit)+'</td><td>'+num(x.actual)+'</td><td>'+num(x.variance)+'</td><td>'+cash(x.unit_cost)+'</td><td>'+cash(x.value)+'</td></tr>').join('')+
    '<tr style="font-weight:700;background:#f0ecf8"><td colspan="7" style="text-align:right">Total Variance Value</td><td>'+cash(total)+'</td></tr></tbody></table>';
+  }catch(e){host.textContent=formatErr(e)}
+ };
+}
+function viewMovement(view){
+ if(!opts().length||!items.length){view.textContent='Create a storage and Purchase Items first.';return;}
+ view.innerHTML=notActive()+'<div class="fs-storage-fields">'+
+ select('Storage','fs-movement-storage',opts())+
+ select('Purchase Item','fs-movement-item',itemOpts())+
+ field('From','fs-movement-from',date().slice(0,8)+'01','date')+
+ field('To','fs-movement-to',date(),'date')+'</div>'+
+ '<div class="fs-storage-actions"><button class="fs-storage-primary" id="fs-movement-apply">View Movement</button></div>'+
+ '<div id="fs-movement-results" class="fs-storage-table">Select a storage, item and date range.</div>';
+ $('fs-movement-apply').onclick=async()=>{
+  const host=$('fs-movement-results');host.textContent='Loading storage movements…';
+  try{
+   const d=await rpc('fs_storage_movement',{p_company:cid(),p_storage:ctrl('fs-movement-storage'),
+    p_item:ctrl('fs-movement-item'),p_from:ctrl('fs-movement-from'),p_to:ctrl('fs-movement-to')});
+   host.innerHTML='<div class="fs-storage-banner"><b>'+esc(d.storage)+' — '+esc(d.item)+'</b><p>Opening balance: '+num(d.opening)+' '+esc(d.unit)+'</p></div>'+
+   '<table><thead><tr><th>Date</th><th>Particulars</th><th>Reference</th><th>In</th><th>Out</th><th>Balance</th></tr></thead><tbody>'+
+   (d.rows||[]).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.reference)+'</td><td>'+num(x.in)+'</td><td>'+num(x.out)+'</td><td>'+num(x.balance)+'</td></tr>').join('')+
+   '<tr style="font-weight:700;background:#f0ecf8"><td colspan="3">Totals / Closing</td><td>'+num(d.total_in)+'</td><td>'+num(d.total_out)+'</td><td>'+num(d.closing)+'</td></tr></tbody></table>';
   }catch(e){host.textContent=formatErr(e)}
  };
 }
