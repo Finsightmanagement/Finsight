@@ -79,15 +79,16 @@ async function execute(action,success){
  try{await action();await load();if(typeof success==='function')success();else{activeTab='balances';main()}}
  catch(e){message(e)}finally{busy=false;buttons.forEach(x=>{if(x.isConnected)x.disabled=false});loadBell().catch(()=>{})}
 }
-const pill=(s,isactive)=>'<button type="button" class="'+(isactive?'fs-storage-primary':'')+'" data-fs-tab="'+s+'">'+({balances:'Stock Balances',transfers:'Transfer History',takes:'Stock Takes',reorder:'Reorder Levels',setup:'Setup'}[s])+'</button>';
+const pill=(s,isactive)=>'<button type="button" class="'+(isactive?'fs-storage-primary':'')+'" data-fs-tab="'+s+'">'+({balances:'Stock Balances',transfers:'Transfer History',takes:'Stock Takes',variance:'Variance Report',reorder:'Reorder Levels',setup:'Setup'}[s])+'</button>';
 function main(){
- let tabs=['balances','transfers','takes','reorder','setup'];if(!manager())tabs=['balances','takes'];
+ let tabs=['balances','transfers','takes','variance','reorder','setup'];if(!manager())tabs=['balances','takes'];
  modal('Storages','<div class="fs-storage-actions">'+tabs.map(t=>pill(t,activeTab===t)).join('')+'</div><div id="fs-storage-view"></div>');
  document.querySelectorAll('[data-fs-tab]').forEach(b=>b.onclick=()=>{activeTab=b.dataset.fsTab;main()});
  const view=$('fs-storage-view');if(!view)return;
  if(activeTab==='setup')viewSetup(view);
  else if(activeTab==='transfers')viewTransfers(view);
  else if(activeTab==='takes')viewTakes(view);
+ else if(activeTab==='variance')viewVariance(view);
  else if(activeTab==='reorder')viewReorder(view);
  else viewBalances(view);
 }
@@ -147,16 +148,18 @@ function transferForm(){
  if(!state.settings?.activated_on)return message('Activate verified opening allocations first.');
  if(opts().length<2)return message('Add at least two storages first.');
  let rows=[{item:items[0]?.id||'',qty:1}];
- const body=()=>'<div class="fs-storage-fields">'+field('Transfer Date','fs-trans-date',date(),'date')+
- select('From Storage','fs-trans-from',opts())+select('To Storage','fs-trans-to',opts(),opts()[1]?.value)+field('Description','fs-trans-note')+'</div>'+
+ let header={date:date(),from:opts()[0]?.value||'',to:opts()[1]?.value||'',note:''};
+ const body=()=>'<div class="fs-storage-fields">'+field('Transfer Date','fs-trans-date',header.date,'date')+
+ select('From Storage','fs-trans-from',opts(),header.from)+select('To Storage','fs-trans-to',opts(),header.to)+field('Description','fs-trans-note',header.note)+'</div>'+
  '<div class="fs-storage-table"><table><thead><tr><th>Purchase Item</th><th>Quantity</th><th></th></tr></thead><tbody id="fs-trans-lines">'+rows.map((x,i)=>'<tr><td><select data-t-item="'+i+'">'+itemOpts().map(y=>'<option value="'+esc(y.value)+'"'+(y.value===x.item?' selected':'')+'>'+esc(y.label)+'</option>').join('')+'</select></td><td><input data-t-qty="'+i+'" type="number" min="0.000001" step="any" value="'+esc(x.qty)+'"></td><td><button data-t-del="'+i+'">×</button></td></tr>').join('')+'</tbody></table></div>'+
  '<div class="fs-storage-foot"><button id="fs-trans-add">+ Add Row</button><button class="fs-storage-primary" id="fs-trans-post">Post Transfer</button></div>';
  const render=()=>{modal('Stock Transfer',body());
- const sync=()=>{rows.forEach((x,i)=>{const it=document.querySelector('[data-t-item="'+i+'"]'),q=document.querySelector('[data-t-qty="'+i+'"]');if(it)x.item=it.value;if(q)x.qty=Number(q.value)})};
+ const sync=()=>{header={date:ctrl('fs-trans-date'),from:ctrl('fs-trans-from'),to:ctrl('fs-trans-to'),note:ctrl('fs-trans-note')};rows.forEach((x,i)=>{const it=document.querySelector('[data-t-item="'+i+'"]'),q=document.querySelector('[data-t-qty="'+i+'"]');if(it)x.item=it.value;if(q)x.qty=Number(q.value)})};
  document.querySelectorAll('[data-t-item],[data-t-qty]').forEach(el=>el.onchange=sync);
  document.querySelectorAll('[data-t-del]').forEach(el=>el.onclick=()=>{sync();rows.splice(Number(el.dataset.tDel),1);if(!rows.length)rows.push({item:items[0]?.id||'',qty:1});render()});
  $('fs-trans-add').onclick=()=>{sync();rows.push({item:items[0]?.id||'',qty:1});render()};
  $('fs-trans-post').onclick=()=>{sync();const args={p_company:cid(),p_date:ctrl('fs-trans-date'),p_from:ctrl('fs-trans-from'),p_to:ctrl('fs-trans-to'),p_note:ctrl('fs-trans-note'),p_rows:rows.map(x=>({stock_item_id:x.item,quantity:x.qty}))};
+ if(args.p_from===args.p_to)return message('Choose different source and destination storages.');
  if(!confirm('Post this stock transfer? This changes storage balances but not total company inventory.'))return;
  execute(()=>rpc('fs_storage_transfer',args),()=>{activeTab='transfers';main()});
  };};render();
@@ -164,18 +167,65 @@ function transferForm(){
 function viewTransfers(view){
  view.innerHTML=notActive()+'<div class="fs-storage-actions"><button id="fs-transfer-new" class="fs-storage-primary">+ New Transfer</button></div>'+
  '<div class="fs-storage-table"><table><thead><tr><th>Date</th><th>Reference</th><th>From</th><th>To</th><th>Description</th></tr></thead><tbody>'+
- (state.transfers||[]).map(t=>'<tr><td>'+esc(t.transfer_date)+'</td><td>'+esc(t.reference)+'</td><td>'+esc(storageBy(t.from_storage))+'</td><td>'+esc(storageBy(t.to_storage))+'</td><td>'+esc(t.note)+'</td></tr>').join('')+
+ (state.transfers||[]).map(t=>'<tr data-fs-transfer="'+esc(t.id)+'" style="cursor:pointer"><td>'+esc(t.transfer_date)+'</td><td>'+esc(t.reference)+'</td><td>'+esc(storageBy(t.from_storage))+'</td><td>'+esc(storageBy(t.to_storage))+'</td><td>'+esc(t.note)+'</td></tr>').join('')+
  '</tbody></table></div>';
  $('fs-transfer-new').onclick=transferForm;
+ view.querySelectorAll('[data-fs-transfer]').forEach(tr=>tr.onclick=()=>openTransferDetail(tr.dataset.fsTransfer));
+}
+async function openTransferDetail(id){
+ try{
+  const d=await rpc('fs_storage_transfer_detail',{p_company:cid(),p_transfer:id});
+  const t=d.header;
+  modal('Transfer '+t.reference,'<div class="fs-storage-banner">'+esc(t.transfer_date)+' · '+esc(storageBy(t.from_storage))+' → '+esc(storageBy(t.to_storage))+'<p>'+esc(t.note||'')+'</p></div><div class="fs-storage-table"><table><thead><tr><th>Item</th><th>Quantity</th><th>Unit Cost</th><th>Value</th></tr></thead><tbody>'+
+  (d.lines||[]).map(x=>'<tr><td>'+esc(x.item)+'</td><td>'+num(x.quantity)+' '+esc(x.unit)+'</td><td>'+cash(x.unit_cost)+'</td><td>'+cash(x.total)+'</td></tr>').join('')+
+  '</tbody></table></div><div class="fs-storage-foot"><button id="fs-transfer-back">Back to Transfers</button></div>');
+  $('fs-transfer-back').onclick=()=>{activeTab='transfers';main()};
+ }catch(e){message(e)}
 }
 function viewReorder(view){
- view.innerHTML=notActive()+'<div class="fs-storage-actions"><button class="fs-storage-primary" id="fs-reorder-new">Set Reorder Level</button></div>'+
+ view.innerHTML=notActive()+'<div class="fs-storage-actions"><button class="fs-storage-primary" id="fs-reorder-new">Set Reorder Level</button><button id="fs-reorder-bulk">Configure All Items</button></div>'+
  '<div class="fs-storage-table"><table><thead><tr><th>Storage</th><th>Purchase Item</th><th>Reorder At</th><th>Current Qty</th><th>Status</th></tr></thead><tbody>'+
  (state.reorder_levels||[]).map(x=>{const v=(state.balances||[]).find(b=>b.stock_item_id===x.stock_item_id&&b.storage_id===x.storage_id);return '<tr><td>'+esc(storageBy(x.storage_id))+'</td><td>'+esc(byItem(x.stock_item_id))+'</td><td>'+num(x.reorder_level)+'</td><td>'+num(v?.quantity)+'</td><td>'+(!v?'Not Active':v.quantity<=0?'Out of Stock':Number(v.quantity)<=Number(x.reorder_level)?'Low Stock':'Normal')+'</td></tr>'}).join('')+'</tbody></table></div>';
+ $('fs-reorder-bulk').onclick=bulkReorderForm;
  $('fs-reorder-new').onclick=()=>{
  if(!opts().length||!items.length)return message('Set up storages first.');
  modal('Set Reorder Level','<div class="fs-storage-fields">'+select('Storage','fs-reorder-storage',opts())+select('Purchase Item','fs-reorder-item',itemOpts())+field('Reorder Level','fs-reorder-level','0','number')+'</div><div class="fs-storage-foot"><button id="fs-reorder-save" class="fs-storage-primary">Save Level</button></div>');
  $('fs-reorder-save').onclick=()=>execute(()=>rpc('fs_storage_set_reorder',{p_company:cid(),p_storage:ctrl('fs-reorder-storage'),p_item:ctrl('fs-reorder-item'),p_level:Number(ctrl('fs-reorder-level'))}),()=>{activeTab='reorder';main()});
+ };
+}
+function bulkReorderForm(){
+ if(!opts().length||!items.length)return message('Create storages and Purchase Items first.');
+ const render=storage=>{
+  modal('Reorder Levels by Storage','<div class="fs-storage-fields">'+select('Storage','fs-bulk-storage',opts(),storage)+'</div>'+
+   '<div class="fs-storage-hint">Blank means no reorder alert. Zero means an alert when stock is out. Changes apply only to the selected storage.</div>'+
+   '<div class="fs-storage-table"><table><thead><tr><th>Purchase Item</th><th>Unit</th><th>Reorder Level</th></tr></thead><tbody>'+
+   items.map(x=>{const v=(state.reorder_levels||[]).find(y=>y.storage_id===storage&&y.stock_item_id===x.id);
+   return '<tr data-fs-bulk-item="'+esc(x.id)+'"><td>'+esc(x.name)+'</td><td>'+esc(x.unit||'Unit')+'</td><td><input type="number" min="0" step="any" value="'+(v?esc(v.reorder_level):'')+'" placeholder="Not configured"></td></tr>'}).join('')+
+   '</tbody></table></div><div class="fs-storage-foot"><button id="fs-bulk-save" class="fs-storage-primary">Save Reorder Levels</button></div>');
+  $('fs-bulk-storage').onchange=e=>render(e.target.value);
+  $('fs-bulk-save').onclick=()=>{
+   const rows=[...document.querySelectorAll('[data-fs-bulk-item]')].map(tr=>({stock_item_id:tr.dataset.fsBulkItem,level:tr.querySelector('input').value.trim()===''?null:Number(tr.querySelector('input').value)}));
+   if(rows.some(x=>x.level!==null&&(!Number.isFinite(x.level)||x.level<0)))return message('Reorder levels cannot be negative.');
+   execute(()=>rpc('fs_storage_reorder_bulk',{p_company:cid(),p_storage:ctrl('fs-bulk-storage'),p_rows:rows}),()=>{activeTab='reorder';main()});
+  };
+ };render(opts()[0].value);
+}
+function viewVariance(view){
+ view.innerHTML=notActive()+'<div class="fs-storage-fields">'+
+ select('Storage','fs-variance-storage',[{value:'',label:'All Storages'},...opts()])+
+ field('From','fs-variance-from',date().slice(0,8)+'01','date')+
+ field('To','fs-variance-to',date(),'date')+'</div>'+
+ '<div class="fs-storage-actions"><button id="fs-variance-apply" class="fs-storage-primary">Apply Filters</button></div>'+
+ '<div id="fs-variance-result" class="fs-storage-table">Select a period to view approved storage variances.</div>';
+ $('fs-variance-apply').onclick=async()=>{
+  const host=$('fs-variance-result');host.textContent='Calculating storage variance…';
+  try{
+   const data=await rpc('fs_storage_variance',{p_company:cid(),p_storage:ctrl('fs-variance-storage')||null,p_from:ctrl('fs-variance-from'),p_to:ctrl('fs-variance-to')});
+   const total=(data||[]).reduce((sum,x)=>sum+Number(x.value||0),0);
+   host.innerHTML='<table><thead><tr><th>Date</th><th>Storage</th><th>Item</th><th>Expected</th><th>Physical</th><th>Variance Qty</th><th>Unit Cost</th><th>Variance Value</th></tr></thead><tbody>'+
+   (data||[]).map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.storage_name)+'</td><td>'+esc(x.item)+'</td><td>'+num(x.expected)+' '+esc(x.unit)+'</td><td>'+num(x.actual)+'</td><td>'+num(x.variance)+'</td><td>'+cash(x.unit_cost)+'</td><td>'+cash(x.value)+'</td></tr>').join('')+
+   '<tr style="font-weight:700;background:#f0ecf8"><td colspan="7" style="text-align:right">Total Variance Value</td><td>'+cash(total)+'</td></tr></tbody></table>';
+  }catch(e){host.textContent=formatErr(e)}
  };
 }
 function viewTakes(view){
@@ -218,8 +268,25 @@ async function stocktakeForm(existing=null){
  };
  $('fs-take-save').onclick=doSave('draft');$('fs-take-submit').onclick=doSave('submit');
 }
-function reviewForm(record){
- if(!record)return;modal('Review Storage Stock Take','<div class="fs-storage-banner">'+esc(storageBy(record.storage_id))+' · '+esc(record.stock_date)+'</div><div class="fs-storage-fields">'+field('Review Notes / Return Reason','fs-take-review-note')+'</div><div class="fs-storage-foot"><button id="fs-take-return">Return to Clerk</button><button id="fs-take-approve" class="fs-storage-primary">Approve Stock Take</button></div>');
+async function reviewForm(record){
+ if(!record)return;
+ modal('Review Storage Stock Take','<p>Loading count and variance…</p>');
+ let detail=[],balance=[];
+ try{[detail,balance]=await Promise.all([
+  rpc('fs_storage_take_lines',{p_company:cid(),p_take:record.id}),
+  rpc('fs_storage_balances',{p_company:cid(),p_asof:record.stock_date})
+ ])}catch(e){return message(e)}
+ const expected=new Map((balance||[]).filter(x=>x.storage_id===record.storage_id).map(x=>[x.stock_item_id,x]));
+ let varianceTotal=0;
+ const table=(detail||[]).map(l=>{
+  const b=expected.get(l.stock_item_id),q=Number(b?.quantity||0),delta=Number(l.quantity)-q,value=delta*Number(l.unit_cost||0);
+  varianceTotal+=value;
+  return '<tr><td>'+esc(byItem(l.stock_item_id))+'</td><td>'+num(q)+'</td><td>'+num(l.quantity)+'</td><td>'+num(delta)+'</td><td>'+cash(value)+'</td></tr>';
+ }).join('');
+ modal('Review Storage Stock Take','<div class="fs-storage-banner"><b>'+esc(storageBy(record.storage_id))+' · '+esc(record.stock_date)+'</b><p>Verify the physical quantities and differences before approval.</p></div>'+
+ '<div class="fs-storage-table"><table><thead><tr><th>Purchase Item</th><th>Expected</th><th>Physical</th><th>Variance Qty</th><th>Variance Value</th></tr></thead><tbody>'+
+ table+'<tr style="font-weight:700;background:#f0ecf8"><td colspan="4" style="text-align:right">Total Variance Value</td><td>'+cash(varianceTotal)+'</td></tr></tbody></table></div>'+
+ '<div class="fs-storage-fields">'+field('Review Notes / Return Reason','fs-take-review-note')+'</div><div class="fs-storage-foot"><button id="fs-take-return">Return to Clerk</button><button id="fs-take-approve" class="fs-storage-primary">Approve Stock Take</button></div>');
  const perform=action=>()=>{const note=ctrl('fs-take-review-note');if(action==='return'&&!note.trim())return message('Enter return reason.');if(!confirm(action==='approve'?'Approve physical count for this storage?':'Return count to Clerk?'))return;execute(()=>rpc('fs_storage_take_review',{p_company:cid(),p_take:record.id,p_action:action,p_note:note}),()=>{activeTab='takes';main()})};
  $('fs-take-return').onclick=perform('return');$('fs-take-approve').onclick=perform('approve');
 }
