@@ -18,11 +18,11 @@ const byItem=id=>items.find(x=>x.id===id)?.name||'Purchase Item';
 function setup(){
  if($('fs-storage-style'))return;
  let css=document.createElement('style');css.id='fs-storage-style';css.textContent=`
-#fs-storage-overlay{position:fixed;inset:0;z-index:29990;background:#1d163d91;display:flex;align-items:center;justify-content:center;padding:15px}
+#fs-storage-overlay{position:fixed;inset:0;z-index:29990;background:#1d163d91;display:flex;align-items:center;justify-content:center;padding:clamp(6px,1.2vw,16px)}
 #fs-storage-overlay *{box-sizing:border-box}
-#fs-storage-panel{width:min(1100px,100%);max-height:92vh;overflow:auto;background:var(--card,#fff);color:var(--text,#232038);border-radius:12px;box-shadow:0 20px 60px #10102050}
-.fs-storage-head{background:#eae5f7;color:#352a52;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
-.fs-storage-head h2{font-size:20px;margin:0}.fs-storage-content{padding:18px}
+#fs-storage-panel{width:min(1720px,99.5vw);height:calc(100dvh - 24px);max-height:calc(100dvh - 12px);overflow:auto;background:var(--card,#fff);color:var(--text,#232038);border-radius:12px;box-shadow:0 20px 60px #10102050}
+.fs-storage-head{background:#eae5f7;color:#352a52;padding:16px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.fs-storage-head h2{font-size:20px;margin:0}.fs-storage-content{padding:22px 26px;min-height:calc(100% - 75px)}
 .fs-storage-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 #fs-storage-overlay button,#fs-storage-bell button{font:inherit;border:1px solid #cdc3e1;border-radius:7px;padding:8px 12px;background:var(--card,#fff);color:inherit;cursor:pointer}
 #fs-storage-overlay button:disabled{opacity:.5;cursor:wait}
@@ -80,17 +80,14 @@ async function execute(action,success){
  try{await action();await load();if(typeof success==='function')success();else{activeTab='balances';main()}}
  catch(e){message(e)}finally{busy=false;buttons.forEach(x=>{if(x.isConnected)x.disabled=false});loadBell().catch(()=>{})}
 }
-const pill=(s,isactive)=>'<button type="button" class="'+(isactive?'fs-storage-primary':'')+'" data-fs-tab="'+s+'">'+({balances:'Stock Balances',transfers:'Transfer History',movements:'Inventory Movement',takes:'Stock Takes',variance:'Variance Report',reorder:'Reorder Levels',setup:'Setup'}[s])+'</button>';
+const pill=(s,isactive)=>'<button type="button" class="'+(isactive?'fs-storage-primary':'')+'" data-fs-tab="'+s+'">'+({balances:'Stock Balances',transfers:'Transfer History',reorder:'Reorder Levels',setup:'Setup'}[s])+'</button>';
 function main(){
- let tabs=['balances','transfers','movements','takes','variance','reorder','setup'];if(!manager())tabs=['balances','takes'];
+ let tabs=['balances','transfers','reorder','setup'];if(!manager())tabs=['balances'];
  modal('Storages','<div class="fs-storage-actions">'+tabs.map(t=>pill(t,activeTab===t)).join('')+'</div><div id="fs-storage-view"></div>');
  document.querySelectorAll('[data-fs-tab]').forEach(b=>b.onclick=()=>{activeTab=b.dataset.fsTab;main()});
  const view=$('fs-storage-view');if(!view)return;
  if(activeTab==='setup')viewSetup(view);
  else if(activeTab==='transfers')viewTransfers(view);
- else if(activeTab==='movements')viewMovement(view);
- else if(activeTab==='takes')viewTakes(view);
- else if(activeTab==='variance')viewVariance(view);
  else if(activeTab==='reorder')viewReorder(view);
  else viewBalances(view);
 }
@@ -316,7 +313,7 @@ async function reviewForm(record){
  $('fs-take-return').onclick=perform('return');$('fs-take-approve').onclick=perform('approve');
 }
 window.finsightOpenStorages=async()=>{clerkDetails=null;activeTab='balances';box().innerHTML='<div id="fs-storage-panel" style="padding:24px">Loading Storages…</div>';try{await load();main()}catch(e){modal('Storages','<p class="fs-storage-msg">'+esc(formatErr(e))+'</p>')}};
-window.finsightOpenStorageTake=async credentials=>{clerkDetails=credentials||null;activeTab='takes';box().innerHTML='<div id="fs-storage-panel" style="padding:24px">Loading Storage Stock Takes…</div>';try{await load();main()}catch(e){modal('Storages',esc(formatErr(e)))}};
+window.finsightOpenStorageTake=async credentials=>{clerkDetails=credentials||null;activeTab='takes';box().innerHTML='<div id="fs-storage-panel" style="padding:24px">Loading Storage Stock Takes…</div>';try{await load();modal('Storage Stock Takes','<div id="fs-storage-view"></div>');viewTakes($('fs-storage-view'))}catch(e){modal('Storages',esc(formatErr(e)))}};
 async function loadBell(){
  if(!manager()||!cid()||!db())return;
  try{alerts=await rpc('fs_storage_alerts',{p_company:cid()})||[]}catch(e){console.warn('Storage alerts:',e.message);return}
