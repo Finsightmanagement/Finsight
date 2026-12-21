@@ -149,6 +149,7 @@ function ensureInventoryActions(section,holder){
     script.onerror=()=>alert('Unable to load Write-Off Records.');
     document.head.appendChild(script);
   }],
+  ['fsStorageOpen','Storages',()=>window.finsightOpenStorages?.()],
   ['fsSemiOpen','Semi-Finished Goods',()=>window.openSemiFinishedManager?.()],
   ['fsSupplierPriceListBtn','Supplier Price List',()=>window.finsightOpenSupplierPriceList?.()],
   ['closingStockBtn','Closing Stock',()=>window.finsightOpenStockModal?.('closing')]
