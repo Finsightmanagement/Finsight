@@ -1204,16 +1204,34 @@ const templates={
 2026-08-29,Cash,Food Sales,Lunch sales,Double Smash Burger,Burgers,2,1500
 2026-08-29,Cash,Food Sales,Lunch sales,Dynamite Loaded Fries,Loaded Fries,1,650
 2026-08-29,Card,Food Sales,Evening sales,Chicken Pizza,Pizzas,1,1200`,
- bills:`Date,Supplier,Invoice_No,Due_Date,Memo,Line_Description,Account,Quantity,Rate
-2026-08-29,Fresh Foods Ltd,INV-1001,2026-09-05,Weekly supplies,Chicken Breast,Inventory,20,620
-2026-08-29,Fresh Foods Ltd,INV-1001,2026-09-05,Weekly supplies,Packaging,Packaging,100,25`,
+ bills:[
+  'Date,Supplier,Invoice_No,Due_Date,Memo,Line_Group,Purchase_Item,Description,Account,Quantity,Rate,VAT_Rate',
+  '2026-12-01,Example Food Supplier,SAMPLE-001,2026-12-15,Sample purchase invoice,Purchase Item,Example Stock Item,Purchase of stock,,20,620,0.16',
+  '2026-12-01,Example Food Supplier,SAMPLE-001,2026-12-15,Sample purchase invoice,Expenditure,,Delivery charge,Transport,1,1200,0',
+  '2026-12-02,Example Food Supplier,SAMPLE-002,2026-12-16,Separate supplier invoice,Purchase Item,Example Stock Item,Additional stock purchase,,2,500,0'
+ ].join('\n'),
  petty:`Date,Reference,Payee,Expense_Account,Paid_From,Amount
 2026-08-29,PC-001,City Cabs,Transport,Petty Cash,2000`,
  stock:`Date,Stock_Type,Item,Unit,Quantity,Unit_Cost
 2026-08-01,Opening,Chicken Breast,KG,36.665,600
 2026-08-31,Closing,Chicken Breast,KG,40.991,`
 };
-// CSV samples are handled by the single current template download handler below.
+// Bind download as soon as the Data Import buttons exist; do not depend on later accounting initialization.
+$$('.sampleBtn').forEach(button=>{
+ button.addEventListener('click',()=>{
+  const kind=button.dataset.kind, content=templates[kind];
+  if(!content){alert('No sample is available for this import.');return;}
+  const url=URL.createObjectURL(new Blob(['\uFEFF',content],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='FinSight_'+kind+'_template.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),3000);
+ });
+});
+
 function parseCSV(text){const lines=text.replace(/\r/g,"").split("\n").filter(x=>x.trim());if(!lines.length)return {h:[],rows:[]};const split=line=>{let out=[],cur="",q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(q&&line[i+1]==='"'){cur+='"';i++}else q=!q}else if(c===","&&!q){out.push(cur);cur=""}else cur+=c}out.push(cur);return out};return {h:split(lines[0]),rows:lines.slice(1).map(split)}}
 let importKind=null;const fi=$("#csvInput");$$(".uploadBtn").forEach(b=>b.onclick=()=>{importKind=b.dataset.kind;fi.value="";fi.click()});
 fi.onchange=()=>{const file=fi.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{const p=parseCSV(rd.result),idx=name=>p.h.findIndex(x=>x.trim().toLowerCase()===name.toLowerCase());openModal("CSV Preview",`${file.name} · ${p.rows.length} rows`, `<div class="insight"><strong>Detected columns</strong><p>${p.h.join(" · ")}</p></div><div style="overflow:auto"><table><thead><tr>${p.h.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${p.rows.slice(0,5).map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></div><div class="modal-actions"><button class="btn primary" id="acceptImport">Accept Import</button></div>`);setTimeout(()=>$("#acceptImport").onclick=()=>{
@@ -1449,33 +1467,6 @@ renderAccounting=function(){const coa=$('#coaTable');coa.innerHTML=state.account
 
 
 renderTables=function(){const total=state.sales.reduce((a,b)=>a+b.amount,0),received=state.receipts.reduce((a,b)=>a+b.amount,0);$('#salesTotal').textContent=fmt(total);$('#salesReceived').textContent=fmt(received);$('#salesOutstanding').textContent=fmt(total-received);$('#salesCount').textContent=state.sales.length;$('#salesTable').innerHTML=state.sales.length?state.sales.map(s=>{const rec=state.receipts.filter(r=>r.saleId===s.id).reduce((a,b)=>a+b.amount,0),o=s.amount-rec;return `<tr><td>${s.date}</td><td>${s.paymentType}</td><td>${s.item||'—'}</td><td>${s.category||'—'}</td><td>${accountName(s.incomeId)}</td><td>${s.memo||''}</td><td>${fmt(s.amount)}</td><td>${fmt(rec)}</td><td>${fmt(o)}</td><td><span class="badge ${o<=.01?'green':rec>0?'amber':'blue'}">${o<=.01?'Received':rec>0?'Part Received':'Open'}</span></td></tr>`}).join(''):'<tr><td colspan="10"><div class="empty-state">No sales posted yet.</div></td></tr>';$('#receiptTable').innerHTML=state.receipts.length?state.receipts.map(r=>{const s=state.sales.find(x=>x.id===r.saleId);return `<tr><td>${r.date}</td><td>${s?.date||''}</td><td>${s?.paymentType||''}</td><td>${accountName(r.accountId)}</td><td>${fmt(r.amount)}</td><td>${r.memo||''}</td></tr>`}).join(''):'<tr><td colspan="6"><div class="empty-state">No sales received yet.</div></td></tr>';$('#billTable').innerHTML=state.bills.length?state.bills.map(b=>{const paid=paidOnBill(b.id),bal=b.total-paid;return `<tr><td>${b.date}</td><td>${b.supplier}</td><td>${b.invoice}</td><td>${b.lines.length}</td><td>${fmt(b.total)}</td><td>${fmt(paid)}</td><td>${fmt(bal)}</td><td><span class="badge ${bal<=.01?'green':'blue'}">${bal<=.01?'Paid':'Open'}</span></td><td>${bal>.01?`<button class="mini-btn payBill" data-id="${b.id}">Pay Bill</button>`:'—'}</td></tr>`}).join(''):'<tr><td colspan="9"><div class="empty-state">No supplier bills yet.</div></td></tr>';$$('.payBill').forEach(b=>b.onclick=()=>payBill(b.dataset.id));$('#chequeTable').innerHTML=state.cheques.length?state.cheques.map(c=>`<tr><td>${c.date}</td><td>${c.no||'—'}</td><td>${c.payee||'—'}</td><td>${accountName(c.bankId)}</td><td>${c.lines.length}</td><td>${fmt(c.total)}</td><td>${c.memo||''}</td></tr>`).join(''):'<tr><td colspan="7"><div class="empty-state">No cheques posted yet.</div></td></tr>';const names=[...new Set([...state.stockItems.map(x=>x.name),...state.stock.opening.map(x=>x.item),...state.stock.closing.map(x=>x.item)])];$('#openingVal').textContent=fmt(state.stock.opening.reduce((a,x)=>a+x.qty*x.unitCost,0));$('#purchVal').textContent=fmt(inventoryPurchases());$('#closingVal').textContent=fmt(state.stock.closing.reduce((a,x)=>a+x.qty*x.unitCost,0));$('#calcCogs').textContent=fmt(state.stock.opening.reduce((a,x)=>a+x.qty*x.unitCost,0)+inventoryPurchases()-state.stock.closing.reduce((a,x)=>a+x.qty*x.unitCost,0));$('#inventoryTable').innerHTML=names.length?names.map(n=>{const o=state.stock.opening.find(x=>x.item===n),c=state.stock.closing.find(x=>x.item===n),p=purchaseSummary(n),w=weightedCost(n),cons=(o?.qty||0)*(o?.unitCost||0)+p.value-(c?.qty||0)*w;return `<tr><td><b>${n}</b></td><td>${(o?.qty||0).toFixed(3)}</td><td>${fmt(o?.unitCost||0)}</td><td>${fmt(p.value)}</td><td>${(c?.qty||0).toFixed(3)}</td><td>${fmt(w)}</td><td>${fmt(cons)}</td></tr>`}).join(''):'<tr><td colspan="7"><div class="empty-state">No stock items posted yet.</div></td></tr>'};
-
-// Update data-import sample download and bill import to new schema.
-// Single CSV template download handler. Supplier Bill headers match validateBills().
-const v6templates={
-  sales:templates.sales,
-  bills:[
-    'Date,Supplier,Invoice_No,Due_Date,Memo,Line_Group,Purchase_Item,Description,Account,Quantity,Rate,VAT_Rate',
-    '2026-12-01,Example Food Supplier,SAMPLE-001,2026-12-15,Sample purchase invoice,Purchase Item,Example Stock Item,Purchase of stock,,20,620,0.16',
-    '2026-12-01,Example Food Supplier,SAMPLE-001,2026-12-15,Sample purchase invoice,Expenditure,,Delivery charge,Transport,1,1200,0',
-    '2026-12-02,Example Food Supplier,SAMPLE-002,2026-12-16,Separate supplier invoice,Purchase Item,Example Stock Item,Additional stock purchase,,2,500,0'
-  ].join('\n'),
-  petty:templates.petty,
-  stock:templates.stock
-};
-// Replace example names with suppliers, stock items and accounts registered in the selected company.
-// Quantity times Rate is the line amount before VAT. 0.16 means 16%; zero means no VAT.
-// Identical supplier/invoice numbers group into one bill; different invoice numbers produce separate bills.
-$$('.sampleBtn').forEach(b=>b.onclick=()=>{
-  const kind=b.dataset.kind,content=v6templates[kind];
-  if(!content){toast('No sample is available for this import.');return;}
-  const blob=new Blob(['\uFEFF',content],{type:'text/csv;charset=utf-8'});
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download='FinSight_'+kind+'_template.csv';
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),500);
-});
 
 // Expose core P&L helpers for later FinSight patch layers and online cloud rendering.
 window.dp=dp;
