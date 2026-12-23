@@ -1725,6 +1725,28 @@ const oldOpenModal=openModal;
 openModal=function(t,s,b){oldOpenModal(t,s,b);const body=$('#modalBody');if(body&&!body.querySelector('.modal-resize-tip'))body.insertAdjacentHTML('afterbegin','<div class="modal-resize-tip">↔ ↕ Drag the form header to move it. Drag the bottom-right corner to resize the form.</div>')};
 
 // ---------- 2) Supplier list + statements ----------
+
+window.fsSupplierLedgerRows=function(supplier,asAt='9999-12-31'){
+ const same=n=>String(n||'').trim().toLowerCase()===String(supplier||'').trim().toLowerCase();
+ const valid=d=>!!d&&String(d).slice(0,10)<=asAt;
+ const rows=[],bills=(state.bills||[]).filter(b=>same(b.supplier));
+ const billIds=new Set(bills.map(b=>String(b.id)));
+ bills.forEach(b=>{if(valid(b.date))rows.push({date:b.date,type:'Bill',ref:b.invoice||'—',debit:Number(b.total||0),credit:0})});
+ (state.billPayments||[]).forEach(p=>{if(billIds.has(String(p.billId))&&valid(p.date))rows.push({date:p.date,type:'Payment',ref:p.chequeNo||p.reference||'Payment',debit:0,credit:Number(p.amount||0)})});
+ (state.supplierBankCredits||[]).forEach(p=>{if(same(p.supplier)&&valid(p.date))rows.push({date:p.date,type:'Bank Payment / Credit',ref:p.reference||'—',debit:0,credit:Number(p.amount||0)})});
+ const apIds=new Set((state.accounts||[]).filter(a=>String(a.name||'').trim().toLowerCase()==='accounts payable'||String(a.sub||a.sub_type||'').trim().toLowerCase()==='accounts payable').map(a=>String(a.id)));
+ (state.cheques||[]).forEach(ch=>{if(valid(ch.date))(ch.lines||[]).forEach(l=>{if(l.supplierId&&same(l.supplier)&&apIds.has(String(l.accountId)))rows.push({date:ch.date,type:'Cheque Payment',ref:ch.no||'—',debit:0,credit:Number(l.gross??l.rate??0)})})});
+ rows.sort((a,b)=>String(a.date).localeCompare(String(b.date))||((a.type==='Bill'?0:1)-(b.type==='Bill'?0:1)));
+ let balance=0;return rows.map(r=>({...r,balance:(balance+=r.debit-r.credit)}));
+};
+window.fsSupplierLedgerSummary=function(asAt='9999-12-31'){
+ const names=new Set([...(state.suppliers||[]),...(state.bills||[]).map(b=>b.supplier),...(state.supplierBankCredits||[]).map(p=>p.supplier),...(state.cheques||[]).flatMap(c=>(c.lines||[]).map(l=>l.supplier))].filter(Boolean));
+ return [...names].map(name=>{
+  const rows=window.fsSupplierLedgerRows(name,asAt);
+  const bills=rows.reduce((sum,r)=>sum+r.debit,0),paid=rows.reduce((sum,r)=>sum+r.credit,0);
+  return {name,bills,paid,balance:bills-paid};
+ }).sort((a,b)=>b.balance-a.balance);
+};
 function fsSupplierChequeCredits(supplier){
  const isAp=id=>(state.accounts||[]).some(a=>a.id===id&&(String(a.name||'').trim().toLowerCase()==='accounts payable'||String(a.sub||'').trim().toLowerCase()==='accounts payable'));
  const out=[];
@@ -1737,16 +1759,10 @@ function fsSupplierChequeCredits(supplier){
 }
 window.fsSupplierChequeCredits=fsSupplierChequeCredits;
 function supplierStatementHtml(supplier){
-  let rows=[];
-  state.bills.filter(b=>b.supplier===supplier).forEach(b=>{
-    rows.push({date:b.date,type:'Bill',ref:b.invoice||'—',debit:Number(b.total||0),credit:0});
-    state.billPayments.filter(p=>p.billId===b.id).forEach(p=>rows.push({date:p.date,type:'Payment',ref:p.chequeNo||'Payment',debit:0,credit:Number(p.amount||0)}));
-  });
-  (state.supplierBankCredits||[]).filter(p=>p.supplier===supplier).forEach(p=>rows.push({date:p.date,type:'Bank Payment / Credit',ref:p.reference||'—',debit:0,credit:Number(p.amount||0)}));
-  rows.push(...fsSupplierChequeCredits(supplier));
-  rows.sort((a,b)=>a.date.localeCompare(b.date)||a.type.localeCompare(b.type)); let balance=0;
-  const body=rows.length?rows.map(x=>{balance+=x.debit-x.credit;return `<tr><td>${x.date}</td><td>${x.type}</td><td>${x.ref}</td><td>${x.debit?fmt(x.debit):'—'}</td><td>${x.credit?fmt(x.credit):'—'}</td><td><b>${fmt(balance)}</b></td></tr>`}).join(''):'<tr><td colspan="6"><div class="empty-state">No supplier transactions yet.</div></td></tr>';
-  return `<div style="overflow:auto"><table class="supplier-statement-table"><thead><tr><th>Date</th><th>Type</th><th>Reference</th><th>Bill / Debit</th><th>Payment / Credit</th><th>Running Balance</th></tr></thead><tbody>${body}</tbody></table></div><div class="total-bar"><span>Supplier Balance</span><strong>${fmt(balance)}</strong></div>`;
+ const asAt=document.getElementById('v7StmtAsAt')?.value||document.getElementById('fs510SupAsAt')?.value||new Date().toISOString().slice(0,10);
+ const rows=window.fsSupplierLedgerRows(supplier,asAt),balance=rows.length?rows[rows.length-1].balance:0;
+ const body=rows.length?rows.map(r=>`<tr><td>${r.date}</td><td>${r.type}</td><td>${r.ref}</td><td>${r.debit?fmt(r.debit):'—'}</td><td>${r.credit?fmt(r.credit):'—'}</td><td><b>${fmt(r.balance)}</b></td></tr>`).join(''):'<tr><td colspan="6">No supplier transactions before selected date.</td></tr>';
+ return `<div style="overflow:auto"><table class="supplier-statement-table"><thead><tr><th>Date</th><th>Type</th><th>Reference</th><th>Bill / Debit</th><th>Payment / Credit</th><th>Running Balance</th></tr></thead><tbody>${body}</tbody></table></div><div class="total-bar"><span>Supplier Balance as at ${asAt}</span><strong>${fmt(balance)}</strong></div>`;
 }
 window.openSupplierStatement=function(supplier){openModal('Supplier Statement',supplier||'Supplier',supplierStatementHtml(supplier))};
 $('#manageSuppliersBtn').onclick=()=>{
@@ -1754,7 +1770,14 @@ $('#manageSuppliersBtn').onclick=()=>{
   const draw=()=>{const box=$('#v7SupplierList');box.innerHTML=state.suppliers.length?state.suppliers.map((x,i)=>`<div class="manage-row"><span><b>${x}</b></span><span><button class="mini-btn v7Statement" data-name="${x.replace(/"/g,'&quot;')}">Statement</button> <button class="mini-btn danger v7SupplierDelete" data-i="${i}">Delete</button></span></div>`).join(''):'<div class="empty-state">No suppliers yet.</div>'; $$('.v7Statement',box).forEach(b=>b.onclick=()=>openSupplierStatement(b.dataset.name)); $$('.v7SupplierDelete',box).forEach(b=>b.onclick=()=>{state.suppliers.splice(Number(b.dataset.i),1);save();draw()})};
   setTimeout(()=>{$('#v7AddSupplier').onclick=()=>{const v=$('#v7NewSupplier').value.trim();if(v&&!state.suppliers.some(x=>x.toLowerCase()===v.toLowerCase())){state.suppliers.push(v);save();$('#v7NewSupplier').value='';draw()}};draw()},0);
 };
-$('#supplierStatementsBtn').onclick=()=>{if(!state.suppliers.length)return toast('Add a supplier first');openModal('Supplier Statements','Choose a supplier to view its statement.',`<div class="field"><label>Supplier</label><select id="v7StmtSupplier" class="input">${state.suppliers.map(x=>`<option>${x}</option>`).join('')}</select></div><div id="v7StmtBody" style="margin-top:14px"></div>`);const draw=()=>$('#v7StmtBody').innerHTML=supplierStatementHtml($('#v7StmtSupplier').value);setTimeout(()=>{$('#v7StmtSupplier').onchange=draw;draw()},0)};
+$('#supplierStatementsBtn').onclick=()=>{
+ const names=window.fsSupplierLedgerSummary().map(x=>x.name).sort();
+ if(!names.length)return toast('Add a supplier first');
+ const asAt=document.getElementById('fs510SupAsAt')?.value||new Date().toISOString().slice(0,10);
+ openModal('Supplier Statements','Choose supplier and as-at date.',`<div class="field"><label>Supplier</label><select id="v7StmtSupplier" class="input">${names.map(x=>`<option>${x}</option>`).join('')}</select></div><div class="field"><label>As at Date</label><input id="v7StmtAsAt" class="input" type="date" value="${asAt}"></div><div id="v7StmtBody" style="margin-top:14px"></div>`);
+ const draw=()=>$('#v7StmtBody').innerHTML=supplierStatementHtml($('#v7StmtSupplier').value);
+ setTimeout(()=>{$('#v7StmtSupplier').onchange=draw;$('#v7StmtAsAt').onchange=draw;draw()},0);
+};
 
 // ---------- 3) Detailed P&L percentages ----------
 window.plHtml=function(p,f='',t=''){
@@ -9198,26 +9221,7 @@ function installSales(){
 }
 
 /* SUPPLIER BALANCES: Reports Centre panel, as-at date + Outstanding Only. */
-async function supplierBalanceData(asAt){
- const [sup,bills,pays,credits,cheques,chequeLines]=await Promise.all([
-   sb().from('suppliers').select('id,name,is_active').eq('company_id',cid()).order('name'),
-   sb().from('supplier_bills').select('id,supplier_id,bill_date,total_amount').eq('company_id',cid()).lte('bill_date',asAt),
-   sb().from('supplier_bill_payments').select('bill_id,payment_date,amount').eq('company_id',cid()).lte('payment_date',asAt),
-   sb().from('fs_supplier_bank_credits').select('supplier_id,payment_date,amount').eq('company_id',cid()).lte('payment_date',asAt),
-   sb().from('cheques').select('id,cheque_date').eq('company_id',cid()).lte('cheque_date',asAt),
-   sb().from('cheque_lines').select('cheque_id,supplier_id,account_id,amount').eq('company_id',cid()).not('supplier_id','is',null)
- ]);for(const r of [sup,bills,pays,credits,cheques,chequeLines])if(r.error)throw r.error;
- const payMap=new Map();(pays.data||[]).forEach(x=>payMap.set(x.bill_id,(payMap.get(x.bill_id)||0)+n(x.amount)));
- const creditMap=new Map();(credits.data||[]).forEach(x=>creditMap.set(x.supplier_id,(creditMap.get(x.supplier_id)||0)+n(x.amount)));
- // Count only an explicitly supplier-tagged AP debit, once. Cheque posting already created the GL journal.
- const chequeIds=new Set((cheques.data||[]).map(c=>c.id));
- const apIds=new Set((state.accounts||[]).filter(a=>String(a.name||'').trim().toLowerCase()==='accounts payable'||String(a.sub||'').trim().toLowerCase()==='accounts payable').map(a=>a.id));
- for(const line of (chequeLines.data||[])){
-   if(!chequeIds.has(line.cheque_id)||!apIds.has(line.account_id))continue;
-   creditMap.set(line.supplier_id,(creditMap.get(line.supplier_id)||0)+n(line.amount));
- }
- return (sup.data||[]).map(s=>{const bs=(bills.data||[]).filter(b=>b.supplier_id===s.id),total=bs.reduce((a,b)=>a+n(b.total_amount),0),paid=bs.reduce((a,b)=>a+(payMap.get(b.id)||0),0)+(creditMap.get(s.id)||0);return{name:s.name,bills:total,paid,balance:total-paid}}).sort((a,b)=>b.balance-a.balance);
-}
+async function supplierBalanceData(asAt){return window.fsSupplierLedgerSummary(asAt)}
 function ensureSupplierBalances(){
  const reports=q('#reports');if(!reports||q('#reportSupplierBalances'))return;
  const tabs=q('.report-tabs',reports)||q('.tabs',reports);const panels=q('.report-panel',reports)?.parentNode||reports;
@@ -9621,15 +9625,8 @@ function bankOptions(){return (state.accounts||[]).filter(a=>a.active!==false&&a
 function allAssetOptions(){return (state.accounts||[]).filter(a=>a.active!==false&&a.type==='Asset').map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}
 const money=n=>typeof fmt==='function'?fmt(n):Number(n).toFixed(2);
 function statementRows(supplier){
- const arr=[];
- (state.bills||[]).filter(b=>b.supplier===supplier).forEach(b=>{
-  arr.push({date:b.date||'',type:'Bill',ref:b.invoice||'',debit:Number(b.total||0),credit:0});
-  (state.billPayments||[]).filter(p=>p.billId===b.id).forEach(p=>arr.push({date:p.date||'',type:'Payment',ref:p.chequeNo||p.reference||'',debit:0,credit:Number(p.amount||0)}));
- });
- (state.supplierBankCredits||[]).filter(p=>p.supplier===supplier).forEach(p=>arr.push({date:p.date||'',type:'Bank Payment / Credit',ref:p.reference||'',debit:0,credit:Number(p.amount||0)}));
- arr.push(...(window.fsSupplierChequeCredits?.(supplier)||[]));
- arr.sort((a,b)=>a.date.localeCompare(b.date)||((a.type==='Bill'?0:1)-(b.type==='Bill'?0:1)));
- let running=0;return arr.map(r=>({...r,balance:(running+=r.debit-r.credit)}));
+ const asAt=document.getElementById('v7StmtAsAt')?.value||document.getElementById('fs510SupAsAt')?.value||new Date().toISOString().slice(0,10);
+ return window.fsSupplierLedgerRows(supplier,asAt);
 }
 function csvCell(v){let s=String(v??'');return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
 function exportStatementCsv(supplier){
