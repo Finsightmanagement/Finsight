@@ -9685,15 +9685,25 @@ function payBills(selectedBill){
   if(!cid||!sb)return toast('Cloud connection unavailable');
   if(!ap||!bank||!date)return toast('Choose a payment date and bank account');
   const btn=el('fsSubmitPayBills'),status=el('fsPayStatus');paymentBusy=true;btn.disabled=true;
-  let posted=0;
   try{
-   for(const row of selected){
-    status.textContent=`Posting ${posted+1} of ${selected.length}…`;
-    const {error}=await sb.rpc('post_supplier_bill_payment',{p_company_id:cid,p_bill_id:row.billId,p_payment_date:date,p_payment_account_id:bank,p_accounts_payable_account_id:ap.id,p_amount:row.amount,p_reference:ref||null,p_memo:memo||null});
-    if(error)throw error;posted++;
-   }
-   status.textContent=`${posted} payment(s) posted successfully.`;
-   if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState({tables:['supplier_bill_payments','fs_supplier_bank_credits']});
+   status.textContent='Confirming '+selected.length+' selected bill payment(s)…';
+   const {data,error}=await sb.rpc('fs_pay_supplier_bills_batch',{
+    p_company_id:cid,p_payment_date:date,p_payment_account_id:bank,
+    p_accounts_payable_account_id:ap.id,p_rows:selected.map(x=>({bill_id:x.billId,amount:x.amount})),
+    p_reference:ref||null,p_memo:memo||null
+   });
+   if(error)throw error;
+   const payments=Array.isArray(data?.payments)?data.payments:[];
+   if(payments.length!==selected.length)throw new Error('Payment confirmation count mismatch. Refresh before retrying.');
+   const localIds=new Set((state.billPayments||[]).map(p=>String(p.id)));
+   payments.forEach(p=>{if(!localIds.has(String(p.payment_id)))state.billPayments.push({
+    id:p.payment_id,billId:p.bill_id,date,accountId:bank,amount:Number(p.amount),chequeNo:ref,memo
+   })});
+   status.textContent=payments.length+' payment(s) posted successfully.';
+   // Update in-memory bill balances at once, preserving the current form and filters.
+   redraw();
+   try{renderBills?.();}catch(_e){}
+   try{renderSupplierBalances?.();}catch(_e){}
    btn.remove();
    const actions=el('fsPayCompletionActions')||document.createElement('div');
    actions.id='fsPayCompletionActions';actions.className='modal-actions';
@@ -9704,9 +9714,9 @@ function payBills(selectedBill){
    el('fsPayDone').onclick=()=>closeModal();
    el('fsPayMore').onclick=()=>payBills(null);
   }catch(e){
-   status.textContent=`${posted} of ${selected.length} payments posted. Remaining invoices were not submitted. Refresh supplier balances before retrying. ${e.message||e}`;
-   if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState({tables:['supplier_bill_payments','fs_supplier_bank_credits']}).catch(()=>{});
-   btn.disabled=true;toast('Payment batch incomplete; review posted payments');
+   status.textContent='Payment not confirmed: '+(e.message||String(e))+'. No batch should be treated as paid until confirmed.';
+   btn.disabled=false;
+   toast('Supplier payments were not confirmed. Check the message before retrying.');
   }finally{paymentBusy=false}
  };
 }
