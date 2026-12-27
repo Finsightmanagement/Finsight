@@ -9654,8 +9654,9 @@ let paymentBusy=false;
 function payBills(selectedBill){
  const initial=(state.bills||[]).find(b=>b.id===selectedBill);
  const supplier=initial?.supplier||currentSupplierNames()[0]||'';
- openModal('Pay Bills','',`<div class="fs-pay-summary-sticky"><span>Total Selected Payment</span><strong id="fsPayTotal">${money(0)}</strong></div><div class="form-grid"><div class="field"><label>Supplier</label><select id="fsPaySupplier" class="input">${currentSupplierNames().map(s=>`<option value="${esc(s)}" ${s===supplier?'selected':''}>${esc(s)}</option>`).join('')}</select></div><div class="field"><label>Payment Date</label><input id="fsPayDate" class="input" type="date" value="${today()}"></div><div class="field"><label>Pay From</label><select id="fsPayBank" class="input">${bankOptions()||allAssetOptions()}</select></div><div class="field"><label>Reference / Cheque No.</label><input id="fsPayRef" class="input"></div><div class="field full"><label>Memo</label><input id="fsPayMemo" class="input"></div></div><div class="statement-wrap" style="margin-top:16px"><table class="fs-payment-table"><thead><tr><th>Select</th><th>Invoice</th><th>Date</th><th>Outstanding</th><th>Amount to Pay</th></tr></thead><tbody id="fsPayRows"></tbody></table></div><div id="fsPayStatus" role="status"></div><div class="modal-actions"><button type="button" class="btn primary" id="fsSubmitPayBills">Pay Selected Bills</button></div>`);
+ openModal('Pay Bills','',`<div class="fs-pay-summary-sticky"><span>Total Selected Payment</span><strong id="fsPayTotal">${money(0)}</strong></div><div class="form-grid"><div class="field"><label>Supplier</label><select id="fsPaySupplier" class="input">${currentSupplierNames().map(s=>`<option value="${esc(s)}" ${s===supplier?'selected':''}>${esc(s)}</option>`).join('')}</select></div><div class="field"><label>Payment Date</label><input id="fsPayDate" class="input" type="date" value="${today()}"></div><div class="field"><label>Pay From</label><select id="fsPayBank" class="input">${bankOptions()||allAssetOptions()}</select></div><div class="field"><label>Reference / Cheque No.</label><input id="fsPayRef" class="input"></div><div class="field full"><label>Memo</label><input id="fsPayMemo" class="input"></div></div><div class="statement-wrap" style="margin-top:16px"><table class="fs-payment-table"><thead><tr><th>Select</th><th>Invoice</th><th>Date</th><th>Outstanding</th><th>Amount to Pay</th></tr></thead><tbody id="fsPayRows"></tbody></table></div><div id="fsPayStatus" role="status"></div><div class="modal-actions"><button type="button" class="btn" id="fsPayDone">Done</button><button type="button" class="btn primary" id="fsSubmitPayBills">Pay Selected Bills</button></div>`);
  const supplierSelect=el('fsPaySupplier'),rows=el('fsPayRows');
+ el('fsPayDone').onclick=()=>{if(!paymentBusy)closeModal()};
  function total(){let n=0;rows.querySelectorAll('tr').forEach(tr=>{const check=tr.querySelector('input[type=checkbox]'),amount=tr.querySelector('input[type=number]');if(check?.checked)n+=Number(amount?.value||0)});el('fsPayTotal').textContent=money(n)}
  function redraw(){
   rows.innerHTML=(state.bills||[]).filter(b=>b.supplier===supplierSelect.value&&payable(b)>.005).map(b=>{
@@ -9700,24 +9701,20 @@ function payBills(selectedBill){
     id:p.payment_id,billId:p.bill_id,date,accountId:bank,amount:Number(p.amount),chequeNo:ref,memo
    })});
    status.textContent=payments.length+' payment(s) posted successfully.';
-   // Update in-memory bill balances at once, preserving the current form and filters.
-   redraw();
+   // Update in-memory bill balances without opening a new form.
    try{renderBills?.();}catch(_e){}
    try{renderSupplierBalances?.();}catch(_e){}
-   btn.remove();
-   const actions=el('fsPayCompletionActions')||document.createElement('div');
-   actions.id='fsPayCompletionActions';actions.className='modal-actions';
-   actions.innerHTML='<span style="margin-right:auto;align-self:center;font-weight:700">Pay more bills?</span><button type="button" class="btn" id="fsPayDone">Done</button><button type="button" class="btn primary" id="fsPayMore">Pay More Bills</button>';
-   status.after(actions);
+   // Keep this form on the same supplier: fully paid invoices disappear;
+   // partially paid invoices retain only the unpaid remainder.
+   selectedBill=null;
+   redraw();
    // A completed payment is no longer an unsaved form.
    el('modalBody').querySelectorAll('input,select,textarea').forEach(x=>x.dataset.fsInitialValue=JSON.stringify({value:x.value,checked:x.checked}));
-   el('fsPayDone').onclick=()=>closeModal();
-   el('fsPayMore').onclick=()=>payBills(null);
   }catch(e){
    status.textContent='Payment not confirmed: '+(e.message||String(e))+'. No batch should be treated as paid until confirmed.';
    btn.disabled=false;
    toast('Supplier payments were not confirmed. Check the message before retrying.');
-  }finally{paymentBusy=false}
+  }finally{paymentBusy=false;btn.disabled=false}
  };
 }
 window.payBill=function(id){payBills(id)};
