@@ -9777,7 +9777,7 @@ async function save(action){
   if(lockedPreparer)savedData.staff=existing.data?.staff||staff.find(s=>s.id===existing.preparer_staff_id)?.full_name||'';
   if(action==='submit'){
    // Save before making a network request, so an uncertain response never triggers a duplicate.
-   const rec=await fsQueueRecon(savedData,selectedId,lockedPreparer?existing.preparer_staff_id:(form.staffId||null));
+   const rec=await fsQueueRecon(savedData,selectedId,lockedPreparer?existing.preparer_staff_id:(isClerk()?form.staffId:null));
    if(!navigator.onLine){
     selectedId=null;form=fresh();if(isClerk())form.staffId=viewerStaff;mode='form';render();
     msg('Saved on this device · Pending Sync. Not yet submitted for approval.');
