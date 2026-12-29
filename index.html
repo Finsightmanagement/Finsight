@@ -9425,6 +9425,7 @@ body.sr-clerk-session .sidebar .nav-item:not([data-page="sales-recon-workspace"]
 .sr-submit-meta{font-size:11px;color:#64748b;margin:12px 0}.sr-submit-details table{width:100%;border-collapse:collapse}.sr-submit-details td{padding:8px 4px;border-bottom:1px solid #e2e8f0}.sr-submit-details td:last-child{text-align:right;white-space:nowrap}.sr-submit-bold{font-weight:bold;background:#f1f5f9}.sr-submit-details h4{margin:16px 0 4px}.sr-submit-notes{white-space:pre-wrap;overflow-wrap:anywhere}
 .sr-submit-actions{position:sticky;bottom:-19px;background:#fff;padding:12px 0 0;display:flex;justify-content:flex-end;gap:9px}.sr-submit-actions button{padding:9px 13px;border:1px solid #c7d2fe;border-radius:9px;background:#f5f3ff;cursor:pointer;font-weight:700}.sr-submit-actions #sr-submit-summary-pdf{background:#6345e6;color:#fff}
 </style>
+<style id="fs-recon-offline-css">#sr-offline-state{margin-left:auto;white-space:nowrap}#sr-offline-state:hover{background:#eff6ff}</style>
 <script id="finsight-511-recon-production">(()=>{'use strict';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -9682,12 +9683,132 @@ function drawForm(root){const rec=records.find(x=>x.id===selectedId),review=rec&
  const reportButton=$('#sr-export-individual-pdf');if(reportButton)reportButton.onclick=()=>exportSingleReconPdf(records.find(x=>x.id===selectedId));
  $$('[data-act]').forEach(b=>b.onclick=()=>save(b.dataset.act));update();}
 function update(){const fields={'#sr-sum-pos':Number(form.pos||0),'#sr-sum-other':otherSalesTotal(),'#sr-sum-total':totalSales(),'#sr-sum-actual':rowTotal(),'#sr-sum-var':difference(),'#sr-sum-explained':explained(),'#sr-sum-extra':difference()-explained()};for(const [sel,n]of Object.entries(fields)){const el=$(sel);if(el)el.textContent=money(n)}const v=$('#sr-sum-var');if(v)v.style.color=Math.abs(difference())<.005?'#159260':'#b45309';}
-async function save(action){if(loading)return;let error=validate(action);if(error)return msg(error,true);
+
+/* Offline Sales Recon outbox. Only submissions are queued; approvals and other accounting postings stay online. */
+const fsOfflineDB='finsight-sales-recon-offline-v1',fsOfflineStore='submissions';
+let fsSyncActive=false,fsOfflineTimer=null;
+function fsOpenOfflineDB(){
+ return new Promise((resolve,reject)=>{
+  if(!window.indexedDB)return reject(new Error('This browser does not support secure local storage.'));
+  const req=indexedDB.open(fsOfflineDB,1);
+  req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(fsOfflineStore))db.createObjectStore(fsOfflineStore,{keyPath:'key'})};
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('Local storage unavailable'));
+ });
+}
+async function fsOfflineOp(mode,task){
+ const db=await fsOpenOfflineDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(fsOfflineStore,mode),store=tx.objectStore(fsOfflineStore);
+  const req=task(store);let value;
+  req.onsuccess=()=>value=req.result;
+  tx.oncomplete=()=>{db.close();resolve(value)};
+  tx.onerror=()=>{db.close();reject(tx.error||new Error('Offline storage failed'))};
+  tx.onabort=()=>{db.close();reject(tx.error||new Error('Offline storage aborted'))};
+ });
+}
+const fsOfflineAll=()=>fsOfflineOp('readonly',s=>s.getAll());
+const fsOfflinePut=rec=>fsOfflineOp('readwrite',s=>s.put(rec));
+const fsOfflineRemove=key=>fsOfflineOp('readwrite',s=>s.delete(key));
+function fsOfflineNetworkError(e){
+ return !navigator.onLine||/failed to fetch|networkerror|network request failed|fetch failed|load failed|connection.*lost|offline|timeout/i.test(String(e?.message||e));
+}
+async function fsOfflineBadge(){
+ const root=$('#sales-recon-workspace');
+ if(!root||!cid())return;
+ let badge=$('#sr-offline-state');
+ if(!badge){badge=document.createElement('button');badge.id='sr-offline-state';badge.type='button';badge.className='sr-btn';const toolbar=$('.sr-toolbar',root);toolbar?.appendChild(badge);badge.onclick=()=>{fsSyncPending(true)};}
+ try{
+  const list=(await fsOfflineAll()).filter(x=>x.company===cid());
+  badge.textContent=(navigator.onLine?'':'Offline · ')+list.length+' Pending Sync'+(list.length?' · Sync Now':'');
+  badge.title=list.length?'Stored on this device; not yet submitted for approval.':'All offline Sales Recon submissions from this device have synced.';
+ }catch(e){badge.textContent='Offline storage unavailable';badge.title=String(e.message||e)}
+}
+async function fsSendOfflineRecord(rec){
+ const args={p_company:rec.company,p_data:rec.data,p_staff_id:rec.staffId||null,p_pin:isClerk()?viewerPin:null,p_sync_key:rec.key,p_existing_id:rec.existingId||null};
+ return rpc('fs_recon_sync_offline',args);
+}
+async function fsSyncPending(manual=false){
+ if(fsSyncActive||!navigator.onLine||!cid()||!cloud())return;
+ fsSyncActive=true;let completed=0,blocked=0;
+ try{
+  const pending=(await fsOfflineAll()).filter(x=>x.company===cid()).sort((a,b)=>a.savedAt.localeCompare(b.savedAt));
+  for(const rec of pending){
+   if(isClerk()&&(rec.staffId!==viewerStaff||!viewerPin)){blocked++;continue}
+   if(rec.issue&&!manual){blocked++;continue}
+   try{
+    const result=await fsSendOfflineRecord(rec);
+    if(!result?.id||result.status!=='Pending Review'&&result.status!=='Approved')throw new Error('Submission confirmation unavailable; check before retrying.');
+    await fsOfflineRemove(rec.key);completed++;
+   }catch(e){
+    if(fsOfflineNetworkError(e))break;
+    rec.issue=String(e.message||e);await fsOfflinePut(rec);blocked++;
+   }
+  }
+  if(completed){msg(completed+' offline Sales Recon submission(s) synced for approval.');if(mode==='history')await refresh().catch(()=>{})}
+  if(manual&&blocked)msg(blocked+' recon(s) still pending. Verify the clerk PIN or review the sync error.',true);
+ }catch(e){if(manual)msg('Offline sync unavailable: '+String(e.message||e),true)}
+ finally{fsSyncActive=false;await fsOfflineBadge()}
+}
+async function fsQueueRecon(savedData,existingId,staffId){
+ const key=crypto.randomUUID(),rec={key,company:cid(),existingId:existingId||null,staffId:staffId||null,data:savedData,savedAt:new Date().toISOString(),issue:''};
+ await fsOfflinePut(rec);await fsOfflineBadge();return rec;
+}
+function fsOfflineInit(){
+ window.addEventListener('online',()=>fsSyncPending());
+ window.addEventListener('focus',()=>fsSyncPending());
+ document.addEventListener('finsight:cloud-state-loaded',()=>{fsOfflineBadge();fsSyncPending()});
+ if(!fsOfflineTimer)fsOfflineTimer=setInterval(()=>{if(navigator.onLine)fsSyncPending()},30000);
+ setTimeout(()=>{fsOfflineBadge();fsSyncPending()},800);
+}
+fsOfflineInit();
+
+async function save(action){
+ if(loading)return;
+ const error=validate(action);if(error)return msg(error,true);
  if(isClerk()&&action==='approve')return msg('Not authorized.',true);
- if(isClerk()&&selectedId&& !viewerPin)return msg('PIN is required for existing records.',true);
- const note=form.reviewNote||'';if(action==='return'&&!note.trim())return msg('Enter a reason for returning.',true);
- // Reviewer may approve unresolved variance; explanation is required at submission, not approval.
- try{loading=true;const existing=selectedId?records.find(x=>x.id===selectedId):null;const lockedPreparer=existing&&canReview();const savedData=payload();if(lockedPreparer)savedData.staff=existing.data?.staff||staff.find(s=>s.id===existing.preparer_staff_id)?.full_name||'';await rpc('recon_save',{p_company:cid(),p_data:savedData,p_action:action,p_id:selectedId,p_staff_id:lockedPreparer?existing.preparer_staff_id:(form.staffId||null),p_pin:isClerk()?viewerPin:null,p_review_note:note});if(action==='submit')showReconSubmittedSummary(savedData);selectedId=null;form=fresh();if(isClerk()&&action==='submit'){viewerStaff=null;viewerPin='';records=[];mode='form';await refresh();}else{if(isClerk())form.staffId=viewerStaff;mode='history';await refresh();}}catch(e){msg(e.message,true)}finally{loading=false}}
+ if(isClerk()&&selectedId&&!viewerPin)return msg('PIN is required for existing records.',true);
+ const note=form.reviewNote||'';
+ if(action==='return'&&!note.trim())return msg('Enter a reason for returning.',true);
+ try{
+  loading=true;
+  const existing=selectedId?records.find(x=>x.id===selectedId):null;
+  const lockedPreparer=existing&&canReview();
+  const savedData=payload();
+  if(lockedPreparer)savedData.staff=existing.data?.staff||staff.find(s=>s.id===existing.preparer_staff_id)?.full_name||'';
+  if(action==='submit'){
+   // Save before making a network request, so an uncertain response never triggers a duplicate.
+   const rec=await fsQueueRecon(savedData,selectedId,lockedPreparer?existing.preparer_staff_id:(form.staffId||null));
+   if(!navigator.onLine){
+    selectedId=null;form=fresh();if(isClerk())form.staffId=viewerStaff;mode='form';render();
+    msg('Saved on this device · Pending Sync. Not yet submitted for approval.');
+    return;
+   }
+   try{
+    const confirmed=await fsSendOfflineRecord(rec);
+    if(!confirmed?.id)throw new Error('Submission confirmation unavailable.');
+    await fsOfflineRemove(rec.key);await fsOfflineBadge();
+   }catch(e){
+    if(fsOfflineNetworkError(e)){
+     selectedId=null;form=fresh();if(isClerk())form.staffId=viewerStaff;mode='form';render();
+     msg('Connection interrupted. Saved locally · Pending Sync. Not yet submitted for approval.');
+     return;
+    }
+    // Server rejected the submission. Keep the original form visible and remove the
+    // invalid queued request; user can correct and submit again.
+    await fsOfflineRemove(rec.key);await fsOfflineBadge();
+    throw e;
+   }
+   showReconSubmittedSummary(savedData);
+  }else{
+   if(!navigator.onLine)return msg('This action needs internet. Save or submit a recon offline instead.',true);
+   await rpc('recon_save',{p_company:cid(),p_data:savedData,p_action:action,p_id:selectedId,p_staff_id:lockedPreparer?existing.preparer_staff_id:(form.staffId||null),p_pin:isClerk()?viewerPin:null,p_review_note:note});
+  }
+  selectedId=null;form=fresh();
+  if(isClerk()&&action==='submit'){viewerStaff=null;viewerPin='';records=[];mode='form';await refresh();}
+  else{if(isClerk())form.staffId=viewerStaff;mode='history';await refresh();}
+ }catch(e){msg(e.message,true)}
+ finally{loading=false}
+}
 function editRecord(id){const r=records.find(x=>x.id===id);if(!r)return;if(isClerk()&&!['Draft','Returned'].includes(r.status))return;selectedId=id;form={...fresh(),date:r.data?.date||r.sales_date,pos:String(r.data?.pos??''),staffId:r.preparer_staff_id||'',staffName:r.data?.staff||'',otherSales:(r.data?.other_sales||[]).map(x=>({id:crypto.randomUUID(),source:String(x.source||''),amount:String(x.gross_amount??'')})),payments:Object.fromEntries(Object.entries(r.data?.payments||{}).map(([k,v])=>[k,String(v)])),details:(r.data?.details||[]).map(x=>({id:crypto.randomUUID(),label:x.label,amount:String(x.amount)})),note:r.data?.note||'',reviewNote:r.review_note||''};mode='form';render()}
 function drawHistory(root){const f=records;root.innerHTML=`<div class="sr-card"><div class="sr-head"><h3>Reconciliation History</h3><div class="sr-actions"><button class="sr-btn" id="sr-csv">Export CSV</button><button class="sr-btn" id="sr-print">Print / PDF</button><button class="sr-btn" id="sr-new">+ New</button></div></div><div class="sr-row sr-filters"><div class="sr-field"><label>From</label><input type="date" id="sr-from"></div><div class="sr-field"><label>To</label><input type="date" id="sr-to"></div><div class="sr-field"><label>Status</label><select id="sr-status"><option value="">All</option>${['Draft','Pending Review','Returned','Approved'].map(v=>`<option>${v}</option>`).join('')}</select></div></div><div class="sr-table-wrap"><table class="sr-table"><thead><tr><th>Date</th><th>Prepared By</th><th>POS Sales</th><th>Other Sales</th><th>Total Sales</th><th>Actual</th><th>Variance</th><th>Status</th><th></th></tr></thead><tbody id="sr-history-rows"></tbody></table></div><div id="rc-msg"></div></div>`;
  $('#sr-new').onclick=()=>{selectedId=null;form=fresh();if(isClerk())form.staffId=viewerStaff;mode='form';render()};
