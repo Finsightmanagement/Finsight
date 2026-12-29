@@ -9576,7 +9576,9 @@ function reconSubmissionSummary(data){
  '<table><tbody>'+row('POS Sales',pos)+row('Other Sales',other)+row('Total Sales',sales,true)+row('Actual Collections',actual)+row('Variance',variance,true)+'</tbody></table>'+
  '<h4>Variance explanation</h4><table><tbody>'+(explanations||'<tr><td colspan="2">No explanation recorded</td></tr>')+row('Total Explained',explained)+row('Unexplained Variance',variance-explained,true)+'</tbody></table>'+
  (data.note?'<p class="sr-submit-notes"><b>Notes: </b>'+esc(data.note)+'</p>':'')+'</div>';
- return {html,date:data.date,compfunction reconSummaryPdf(summary){
+ return {html,date:data.date,company:reconRegisteredCompanyName(),staff:data.staff||'',pos,other,sales,actual,variance,details,explained,unexplained:variance-explained,note:data.note||''};
+}
+function reconSummaryPdf(summary){
  // Generate a self-contained PDF file in the browser; no popup, print preview, or external library.
  const text=v=>String(v??'').normalize('NFKD').replace(/[^\x20-\x7E]/g,ch=>({'–':'-','—':'-','’':"'",'“':'"','”':'"','•':'-'}[ch]||'?'));
  const pdfStr=v=>'('+text(v).replace(/[\\()]/g,'\\$&')+')';
