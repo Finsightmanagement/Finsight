@@ -9576,12 +9576,80 @@ function reconSubmissionSummary(data){
  '<table><tbody>'+row('POS Sales',pos)+row('Other Sales',other)+row('Total Sales',sales,true)+row('Actual Collections',actual)+row('Variance',variance,true)+'</tbody></table>'+
  '<h4>Variance explanation</h4><table><tbody>'+(explanations||'<tr><td colspan="2">No explanation recorded</td></tr>')+row('Total Explained',explained)+row('Unexplained Variance',variance-explained,true)+'</tbody></table>'+
  (data.note?'<p class="sr-submit-notes"><b>Notes: </b>'+esc(data.note)+'</p>':'')+'</div>';
- return {html,date:data.date};
-}
-function reconSummaryPdf(summary){
- const w=window.open('','_blank');if(!w){alert('Allow pop-ups to save the summary as PDF.');return}
- const style='body{font:12px Arial;color:#172033;max-width:165mm;margin:20mm auto}h1{font-size:20px}.sr-submit-meta{margin:12px 0;color:#64748b}table{border-collapse:collapse;width:100%}td{padding:9px;border-bottom:1px solid #e5e7eb}td:last-child{text-align:right}.sr-submit-bold{font-weight:bold;background:#f1f5f9}h4{margin:20px 0 8px}.sr-submit-notes{white-space:pre-wrap}@page{size:A4;margin:18mm}tr{break-inside:avoid}';
- w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Sales Recon Summary '+esc(summary.date)+'</title><style>'+style+'</style></head><body><h1>Sales Reconciliation — Submitted for Approval</h1>'+summary.html+'</body></html>');w.document.close();
+ return {html,date:data.date,compfunction reconSummaryPdf(summary){
+ // Generate a self-contained PDF file in the browser; no popup, print preview, or external library.
+ const text=v=>String(v??'').normalize('NFKD').replace(/[^\x20-\x7E]/g,ch=>({'–':'-','—':'-','’':"'",'“':'"','”':'"','•':'-'}[ch]||'?'));
+ const pdfStr=v=>'('+text(v).replace(/[\\()]/g,'\\$&')+')';
+ const amount=n=>'KSh '+Number(n||0).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const commands=[];let pages=[],y=0;
+ const page=()=>{if(commands.length)pages.push(commands.splice(0).join('\n'));y=796};
+ const t=(value,x,baseline,size=11,bold=false)=>{
+  commands.push('BT /'+(bold?'F2':'F1')+' '+size+' Tf 1 0 0 1 '+x+' '+baseline+' Tm '+pdfStr(value)+' Tj ET');
+ };
+ const hr=()=>{commands.push('0.83 0.86 0.9 RG 48 '+(y-6)+' m 547 '+(y-6)+' l S')};
+ const line=(label,value,bold=false)=>{
+  if(y<75)page();
+  t(label,50,y,11,bold);if(value!==undefined)t(value,360,y,11,bold);
+  y-=22;hr();y-=9;
+ };
+ const wrap=(value,max=86)=>{
+  const words=text(value).split(/\s+/),lines=[];let current='';
+  for(const word of words){
+   if(!word)continue;
+   if(word.length>max){if(current){lines.push(current);current=''}for(let i=0;i<word.length;i+=max)lines.push(word.slice(i,i+max));continue}
+   if(current&&current.length+word.length+1>max){lines.push(current);current=word}else current+=(current?' ':'')+word;
+  }
+  if(current)lines.push(current);return lines.length?lines:[''];
+ };
+ const paragraph=(value,indent=50)=>{
+  for(const part of wrap(value,86)){
+   if(y<75)page();t(part,indent,y,10);y-=16;
+  }
+ };
+ page();
+ t('SALES RECONCILIATION',50,y,18,true);y-=26;
+ t('Submitted for Approval',50,y,12);y-=24;
+ paragraph(summary.company);paragraph('Sales date: '+summary.date+'  |  Prepared by: '+summary.staff);y-=14;
+ line('POS Sales',amount(summary.pos));
+ line('Other Sales',amount(summary.other));
+ line('Total Sales',amount(summary.sales),true);
+ line('Actual Collections',amount(summary.actual));
+ line('Variance',amount(summary.variance),true);
+ y-=18;if(y<95)page();t('VARIANCE EXPLANATION',50,y,12,true);y-=23;
+ if(!summary.details.length)paragraph('No explanation recorded.');
+ for(const detail of summary.details){
+  const label=String(detail.label||'No description');
+  paragraph(label);paragraph('Amount: '+amount(detail.amount),65);y-=5;
+ }
+ y-=7;line('Total Explained',amount(summary.explained));
+ line('Unexplained Variance',amount(summary.unexplained),true);
+ if(summary.note){y-=12;if(y<85)page();t('ADDITIONAL NOTES',50,y,12,true);y-=22;paragraph(summary.note)}
+ pages.push(commands.join('\n'));
+ const objects=[''];
+ const add=v=>{objects.push(v);return objects.length-1};
+ const catalog=add('');const pagesRoot=add('');
+ const font=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+ const boldFont=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+ const refs=[];
+ for(const contents of pages){
+  const bytes=new TextEncoder().encode(contents);
+  const stream=add('<< /Length '+bytes.length+' >>\nstream\n'+contents+'\nendstream');
+  const pg=add('<< /Type /Page /Parent '+pagesRoot+' 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 '+font+' 0 R /F2 '+boldFont+' 0 R >> >> /Contents '+stream+' 0 R >>');
+  refs.push(pg);
+ }
+ objects[pagesRoot]='<< /Type /Pages /Count '+refs.length+' /Kids ['+refs.map(i=>i+' 0 R').join(' ')+'] >>';
+ objects[catalog]='<< /Type /Catalog /Pages '+pagesRoot+' 0 R >>';
+ let pdfDoc='%PDF-1.4\n';const offsets=[0];
+ for(let i=1;i<objects.length;i++){offsets[i]=pdfDoc.length;pdfDoc+=i+' 0 obj\n'+objects[i]+'\nendobj\n'}
+ const xref=pdfDoc.length;
+ pdfDoc+='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
+ for(let i=1;i<objects.length;i++)pdfDoc+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+ pdfDoc+='trailer\n<< /Size '+objects.length+' /Root '+catalog+' 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+ const blob=new Blob([pdfDoc],{type:'application/pdf'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download='FinSight_Sales_Recon_Summary_'+String(summary.date||'').replace(/[^0-9-]/g,'')+'.pdf';
+ document.body.appendChild(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),5000);
+}</head><body><h1>Sales Reconciliation — Submitted for Approval</h1>'+summary.html+'</body></html>');w.document.close();
  w.onload=()=>{w.focus();w.print()};
 }
 function showReconSubmittedSummary(data){
