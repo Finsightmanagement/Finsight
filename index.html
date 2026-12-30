@@ -605,7 +605,7 @@ body.online-loading .app{visibility:hidden}
 </section>
 
 <section class="page" id="petty">
-  <div class="section-title"><div><h3>Petty Cash Report</h3><div class="small-note">Unused petty cash is carried forward and combined with the next replenishment.</div></div><button class="btn primary" id="newPettyCashExpenseBtn">+ Petty Cash Expense</button></div>
+  <div class="section-title"><div><h3>Petty Cash Report</h3><div class="small-note">All posted movements in the Petty Cash account, with chronological replenishment allocations.</div></div><div class="pc26-header-actions"><button class="btn no-print" type="button" id="downloadPettyPdfBtn">Export PDF</button><button class="btn primary no-print" id="newPettyCashExpenseBtn">+ Petty Cash Expense</button></div></div>
   <div class="grid kpis">
     <div class="card kpi"><div class="label">Total Replenished</div><div class="value" id="pettyReplenished">KSh 0</div></div>
     <div class="card kpi"><div class="label">Total Consumed</div><div class="value" id="pettyConsumed">KSh 0</div></div>
@@ -10680,6 +10680,8 @@ function printActive(){
 
 <style id="finsight-petty-report-layout-20261230">
 /* Petty Cash report: compact accounting rows, separate from the legacy three-column table. */
+#petty .pc26-header-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+
 #petty>.grid.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 #petty>.grid.kpis>.card{min-width:0;padding:16px}
 #petty>.grid.kpis .label{font-size:10px;line-height:1.4;white-space:normal}
