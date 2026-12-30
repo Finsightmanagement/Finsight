@@ -10955,6 +10955,75 @@ function printActive(){
  w.document.open();w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title())}</title><style>${styles}${pnlPdfStyles}${cogsPdfStyles}</style></head><body>${panel.innerHTML}
 
 
+<style id="finsight-petty-report-layout-20261230">
+/* Final, scoped petty cash report layout. Presentation only; all original figures and FIFO logic remain intact. */
+#petty{--pc-line:#e2e8f0;--pc-muted:#64748b}
+#petty>.section-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+#petty>.section-title h3{font-size:20px;letter-spacing:-.35px;margin:0 0 5px}
+#petty>.section-title .small-note{max-width:720px;line-height:1.5}
+#petty>.grid.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#petty>.grid.kpis>.card{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:17px;border:1px solid var(--pc-line);border-radius:13px}
+#petty>.grid.kpis .label{font-size:11px;line-height:1.3;letter-spacing:.25px;white-space:normal}
+#petty>.grid.kpis .value{font-size:clamp(16px,1.45vw,23px);line-height:1.2;font-weight:800;overflow-wrap:anywhere}
+#petty>.panel{padding:18px;min-width:0;overflow:visible}
+#petty>.panel>.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:15px;padding-bottom:12px;border-bottom:1px solid var(--pc-line)}
+#petty>.panel>.panel-head h3{font-size:15px;margin:0}
+#petty>.panel>.panel-head span{font-size:10px;font-weight:700;color:var(--pc-muted);background:#f1f5f9;border-radius:7px;padding:6px 9px}
+#pettyBatchReport{display:flex;flex-direction:column;gap:16px;min-width:0}
+#pettyBatchReport .petty-lot{margin:0;border:1px solid var(--pc-line);border-radius:13px;overflow:hidden;box-shadow:none;background:var(--card,#fff)}
+#pettyBatchReport .petty-lot-head{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;padding:14px 18px;background:#f8fafc;border-bottom:1px solid var(--pc-line)}
+#pettyBatchReport .petty-lot-head>div:first-child{min-width:0;flex:1}
+#pettyBatchReport .petty-lot-head b{font-size:13px;line-height:1.5;display:block;overflow-wrap:anywhere}
+#pettyBatchReport .petty-lot-head small{font-size:10px;line-height:1.4;letter-spacing:.3px}
+#pettyBatchReport .petty-lot-head .petty-status{display:inline-flex;align-items:center}
+#pettyBatchReport .petty-lot-body{padding:14px 16px 16px;overflow:visible;min-width:0}
+#pettyBatchReport .petty-balance-flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:9px;margin:0 0 16px}
+#pettyBatchReport .petty-balance-flow .flow-box{min-width:0;margin:0;padding:12px;border:1px solid var(--pc-line);border-radius:10px;background:#fff}
+#pettyBatchReport .petty-balance-flow .flow-box.total{background:#f5f3ff;border-color:#ddd6fe}
+#pettyBatchReport .petty-balance-flow .flow-box small{display:block;font-size:10px;line-height:1.4;color:var(--pc-muted);margin-bottom:6px;white-space:normal}
+#pettyBatchReport .petty-balance-flow .flow-box b{display:block;font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#pettyBatchReport .petty-lot-body>table,
+#pettyBatchReport .petty-expense-table{width:100%!important;min-width:790px!important;table-layout:fixed!important;border-collapse:collapse!important}
+#pettyBatchReport .petty-lot-body{overflow-x:auto}
+#pettyBatchReport .petty-lot-body>table th,
+#pettyBatchReport .petty-lot-body>table td,
+#pettyBatchReport .petty-expense-table th,
+#pettyBatchReport .petty-expense-table td{box-sizing:border-box;line-height:1.45!important;font-size:11px;vertical-align:top!important;padding:11px 12px!important;border-bottom:1px solid var(--pc-line);white-space:normal!important;word-break:normal!important;overflow-wrap:break-word!important;text-align:left!important}
+#pettyBatchReport .petty-lot-body>table thead th,
+#pettyBatchReport .petty-expense-table thead th{background:#f1f5f9;color:#475569;font-size:10px;font-weight:800;line-height:1.4!important}
+#pettyBatchReport .petty-lot-body>table :is(th,td):nth-child(1),
+#pettyBatchReport .petty-expense-table :is(th,td):nth-child(1){width:15%!important;white-space:nowrap!important}
+#pettyBatchReport .petty-lot-body>table :is(th,td):nth-child(2),
+#pettyBatchReport .petty-expense-table :is(th,td):nth-child(2){width:16%!important}
+#pettyBatchReport .petty-lot-body>table :is(th,td):nth-child(3),
+#pettyBatchReport .petty-expense-table :is(th,td):nth-child(3){width:36%!important;text-align:left!important}
+#pettyBatchReport .petty-lot-body>table :is(th,td):nth-child(4),
+#pettyBatchReport .petty-expense-table :is(th,td):nth-child(4){width:18%!important;text-align:left!important}
+#pettyBatchReport .petty-lot-body>table :is(th,td):nth-child(5),
+#pettyBatchReport .petty-expense-table :is(th,td):nth-child(5){width:15%!important;text-align:right!important;white-space:nowrap!important;font-variant-numeric:tabular-nums;font-weight:700}
+#pettyBatchReport .petty-lot-body>table tbody tr:nth-child(even),
+#pettyBatchReport .petty-expense-table tbody tr:nth-child(even){background:#fafbfc}
+#pettyBatchReport .petty-lot-body>table tbody tr:hover,
+#pettyBatchReport .petty-expense-table tbody tr:hover{background:#f8faff}
+#pettyBatchReport .petty-expense-register{margin-top:3px;border:1px solid var(--pc-line);border-radius:13px;overflow:hidden}
+#pettyBatchReport .petty-expense-register-head{padding:14px 18px;gap:12px}
+#pettyBatchReport .petty-expense-table-wrap{overflow-x:auto}
+body.fs-dark #pettyBatchReport .petty-lot-head,
+body.fs-dark #pettyBatchReport .petty-lot-body>table thead th{background:#101622;color:#cbd5e1}
+body.fs-dark #pettyBatchReport .petty-balance-flow .flow-box{background:#151e2e;color:#e2e8f0}
+@media(max-width:1150px){#petty>.grid.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#pettyBatchReport .petty-balance-flow{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){#petty>.grid.kpis{grid-template-columns:1fr 1fr;gap:8px}#petty>.grid.kpis>.card{padding:12px}#petty>.panel{padding:12px}#pettyBatchReport .petty-balance-flow{grid-template-columns:repeat(2,minmax(0,1fr))}#pettyBatchReport .petty-lot-body{padding:10px}#pettyBatchReport .petty-lot-head{padding:12px}}
+@media print{
+ body.print-petty #petty>.grid.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+ body.print-petty #pettyBatchReport .petty-balance-flow{grid-template-columns:repeat(5,minmax(0,1fr))}
+ body.print-petty #pettyBatchReport .petty-lot{break-inside:avoid-page}
+ body.print-petty #pettyBatchReport .petty-lot-body{overflow:visible!important}
+ body.print-petty #pettyBatchReport table{min-width:0!important;width:100%!important;font-size:9px!important}
+ body.print-petty #pettyBatchReport :is(th,td){padding:5px!important;font-size:9px!important}
+ body.print-petty #petty .section-title button{display:none!important}
+}
+</style>
+
 </body></html>`);w.document.close();w.focus();w.addEventListener('load',()=>w.print(),{once:true});
 }
 function styleDaily(){
@@ -11349,71 +11418,3 @@ bind();document.addEventListener('finsight:cloud-state-loaded',bind);
 
 <script defer src="inventory-storages.js?v=20261222-stocktake-integrated-final"></script>
 
-<style id="finsight-petty-report-layout-20261230">
-/* Final, scoped petty cash report layout. Presentation only; all original figures and FIFO logic remain intact. */
-#petty{--pc-line:#e2e8f0;--pc-muted:#64748b}
-#petty>.section-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
-#petty>.section-title h3{font-size:20px;letter-spacing:-.35px;margin:0 0 5px}
-#petty>.section-title .small-note{max-width:720px;line-height:1.5}
-#petty>.grid.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-#petty>.grid.kpis>.card{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:17px;border:1px solid var(--pc-line);border-radius:13px}
-#petty>.grid.kpis .label{font-size:11px;line-height:1.3;letter-spacing:.25px;white-space:normal}
-#petty>.grid.kpis .value{font-size:clamp(16px,1.45vw,23px);line-height:1.2;font-weight:800;overflow-wrap:anywhere}
-#petty>.panel{padding:18px;min-width:0;overflow:visible}
-#petty>.panel>.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:15px;padding-bottom:12px;border-bottom:1px solid var(--pc-line)}
-#petty>.panel>.panel-head h3{font-size:15px;margin:0}
-#petty>.panel>.panel-head span{font-size:10px;font-weight:700;color:var(--pc-muted);background:#f1f5f9;border-radius:7px;padding:6px 9px}
-#pettyBatchReport{display:flex;flex-direction:column;gap:16px;min-width:0}
-#pettyBatchReport .petty-lot{margin:0;border:1px solid var(--pc-line);border-radius:13px;overflow:hidden;box-shadow:none;background:var(--card,#fff)}
-#pettyBatchReport .petty-lot-head{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;padding:14px 18px;background:#f8fafc;border-bottom:1px solid var(--pc-line)}
-#pettyBatchReport .petty-lot-head>div:first-child{min-width:0;flex:1}
-#pettyBatchReport .petty-lot-head b{font-size:13px;line-height:1.5;display:block;overflow-wrap:anywhere}
-#pettyBatchReport .petty-lot-head small{font-size:10px;line-height:1.4;letter-spacing:.3px}
-#pettyBatchReport .petty-lot-head .petty-status{display:inline-flex;align-items:center}
-#pettyBatchReport .petty-lot-body{padding:14px 16px 16px;overflow:visible;min-width:0}
-#pettyBatchReport .petty-balance-flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;gap:9px;margin:0 0 16px}
-#pettyBatchReport .petty-balance-flow .flow-box{min-width:0;margin:0;padding:12px;border:1px solid var(--pc-line);border-radius:10px;background:#fff}
-#pettyBatchReport .petty-balance-flow .flow-box.total{background:#f5f3ff;border-color:#ddd6fe}
-#pettyBatchReport .petty-balance-flow .flow-box small{display:block;font-size:10px;line-height:1.4;color:var(--pc-muted);margin-bottom:6px;white-space:normal}
-#pettyBatchReport .petty-balance-flow .flow-box b{display:block;font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#pettyBatchReport .petty-lot-body>table,
-#pettyBatchReport .petty-expense-table{width:100%!important;min-width:790px!important;table-layout:fixed!important;border-collapse:collapse!important}
-#pettyBatchReport .petty-lot-body{overflow-x:auto}
-#pettyBatchReport .petty-lot-body>table th,
-#pettyBatchReport .petty-lot-body>table td,
-#pettyBatchReport .petty-expense-table th,
-#pettyBatchReport .petty-expense-table td{box-sizing:border-box;line-height:1.45!important;font-size:11px;vertical-align:top!important;padding:11px 12px!important;border-bottom:1px solid var(--pc-line);white-space:normal!important;word-break:normal!important;overflow-wrap:break-word!important;text-align:left!important}
-#pettyBatchReport .petty-lot-body>table thead th,
-#pettyBatchReport .petty-expense-table thead th{background:#f1f5f9;color:#475569;font-size:10px;font-weight:800;line-height:1.4!important}
-#pettyBatchReport .petty-lot-body>table :is(th,td):nth-child(1),
-#pettyBatchReport .petty-expense-table :is(th,td):nth-child(1){width:15%!important;white-space:nowrap!important}
-#pettyBatchReport .petty-lot-body>table :is(th,td):nth-child(2),
-#pettyBatchReport .petty-expense-table :is(th,td):nth-child(2){width:16%!important}
-#pettyBatchReport .petty-lot-body>table :is(th,td):nth-child(3),
-#pettyBatchReport .petty-expense-table :is(th,td):nth-child(3){width:36%!important;text-align:left!important}
-#pettyBatchReport .petty-lot-body>table :is(th,td):nth-child(4),
-#pettyBatchReport .petty-expense-table :is(th,td):nth-child(4){width:18%!important;text-align:left!important}
-#pettyBatchReport .petty-lot-body>table :is(th,td):nth-child(5),
-#pettyBatchReport .petty-expense-table :is(th,td):nth-child(5){width:15%!important;text-align:right!important;white-space:nowrap!important;font-variant-numeric:tabular-nums;font-weight:700}
-#pettyBatchReport .petty-lot-body>table tbody tr:nth-child(even),
-#pettyBatchReport .petty-expense-table tbody tr:nth-child(even){background:#fafbfc}
-#pettyBatchReport .petty-lot-body>table tbody tr:hover,
-#pettyBatchReport .petty-expense-table tbody tr:hover{background:#f8faff}
-#pettyBatchReport .petty-expense-register{margin-top:3px;border:1px solid var(--pc-line);border-radius:13px;overflow:hidden}
-#pettyBatchReport .petty-expense-register-head{padding:14px 18px;gap:12px}
-#pettyBatchReport .petty-expense-table-wrap{overflow-x:auto}
-body.fs-dark #pettyBatchReport .petty-lot-head,
-body.fs-dark #pettyBatchReport .petty-lot-body>table thead th{background:#101622;color:#cbd5e1}
-body.fs-dark #pettyBatchReport .petty-balance-flow .flow-box{background:#151e2e;color:#e2e8f0}
-@media(max-width:1150px){#petty>.grid.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#pettyBatchReport .petty-balance-flow{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:650px){#petty>.grid.kpis{grid-template-columns:1fr 1fr;gap:8px}#petty>.grid.kpis>.card{padding:12px}#petty>.panel{padding:12px}#pettyBatchReport .petty-balance-flow{grid-template-columns:repeat(2,minmax(0,1fr))}#pettyBatchReport .petty-lot-body{padding:10px}#pettyBatchReport .petty-lot-head{padding:12px}}
-@media print{
- body.print-petty #petty>.grid.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
- body.print-petty #pettyBatchReport .petty-balance-flow{grid-template-columns:repeat(5,minmax(0,1fr))}
- body.print-petty #pettyBatchReport .petty-lot{break-inside:avoid-page}
- body.print-petty #pettyBatchReport .petty-lot-body{overflow:visible!important}
- body.print-petty #pettyBatchReport table{min-width:0!important;width:100%!important;font-size:9px!important}
- body.print-petty #pettyBatchReport :is(th,td){padding:5px!important;font-size:9px!important}
- body.print-petty #petty .section-title button{display:none!important}
-}
-</style>
