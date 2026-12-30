@@ -2228,7 +2228,13 @@ renderAll();
   }
 
   function finalRefresh(){
-    renderPettyCashConsumption();
+    // Do not replace the current five-column Petty Cash report with the
+    // obsolete three-column snapshot. That old renderer destroyed the
+    // report container, inflated rows and detached its current actions.
+    const page=document.querySelector('#petty');
+    if(page?.querySelector('#pettyBatchReport')&&typeof window.renderPettyCash==='function'){
+      window.renderPettyCash();
+    }
     patchReportButtons();
   }
 
@@ -11001,6 +11007,12 @@ function printActive(){
 #pettyBatchReport .petty-expense-table :is(th,td):nth-child(4){width:18%!important;text-align:left!important}
 #pettyBatchReport .petty-lot-body>table :is(th,td):nth-child(5),
 #pettyBatchReport .petty-expense-table :is(th,td):nth-child(5){width:15%!important;text-align:right!important;white-space:nowrap!important;font-variant-numeric:tabular-nums;font-weight:700}
+#pettyBatchReport .petty-lot-body>table,
+#pettyBatchReport .petty-expense-table{height:auto!important;max-height:none!important}
+#pettyBatchReport .petty-lot-body>table tbody tr,
+#pettyBatchReport .petty-expense-table tbody tr{height:auto!important;min-height:0!important;max-height:none!important;display:table-row!important}
+#pettyBatchReport .petty-lot-body>table tbody td,
+#pettyBatchReport .petty-expense-table tbody td{height:auto!important;min-height:0!important;max-height:none!important;padding-top:8px!important;padding-bottom:8px!important;vertical-align:middle!important}
 #pettyBatchReport .petty-lot-body>table tbody tr:nth-child(even),
 #pettyBatchReport .petty-expense-table tbody tr:nth-child(even){background:#fafbfc}
 #pettyBatchReport .petty-lot-body>table tbody tr:hover,
