@@ -6103,10 +6103,10 @@ function fsCoaStatementModal(){
   if(overlay)return overlay;
   overlay=document.createElement('div');overlay.id='fsCoaStatementOverlay';
   overlay.style.cssText='position:fixed;inset:0;z-index:12000;background:rgba(15,23,42,.63);display:flex;align-items:center;justify-content:center;padding:12px';
-  overlay.innerHTML=`<section role="dialog" aria-modal="true" aria-label="Account Statement" style="background:var(--card,#fff);color:var(--text,#172033);border-radius:18px;max-width:1550px;width:100%;max-height:94vh;overflow:auto;padding:24px;box-shadow:0 24px 70px #0003">
-   <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap"><h2 id="fsCoaStatementHeading" style="margin:0">Account Statement</h2><button type="button" id="fsCoaStatementClose" class="mini-btn">Close</button></div>
-   <div style="display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:16px 0"><label>From <input id="fsCoaStatementFrom" type="date" style="display:block;margin-top:5px"></label><label>To <input id="fsCoaStatementTo" type="date" style="display:block;margin-top:5px"></label><button id="fsCoaStatementRefresh" class="mini-btn" type="button">Apply</button><button id="fsCoaStatementExport" class="mini-btn" type="button">Export CSV</button></div>
-   <div id="fsCoaStatementResult" aria-live="polite">Loading…</div>
+  overlay.innerHTML=`<section role="dialog" aria-modal="true" aria-label="Account Statement" style="background:var(--card,#fff);color:var(--text,#172033);border-radius:18px;max-width:1550px;width:100%;max-height:94vh;max-height:94dvh;box-sizing:border-box;display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:24px;box-shadow:0 24px 70px #0003">
+   <div style="flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap"><h2 id="fsCoaStatementHeading" style="margin:0">Account Statement</h2><button type="button" id="fsCoaStatementClose" class="mini-btn">Close</button></div>
+   <div style="flex:0 0 auto;display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:16px 0"><label>From <input id="fsCoaStatementFrom" type="date" style="display:block;margin-top:5px"></label><label>To <input id="fsCoaStatementTo" type="date" style="display:block;margin-top:5px"></label><button id="fsCoaStatementRefresh" class="mini-btn" type="button">Apply</button><button id="fsCoaStatementExport" class="mini-btn" type="button">Export CSV</button></div>
+   <div id="fsCoaStatementResult" aria-live="polite" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden">Loading…</div>
   </section>`;
   // Close only using the Close button.
   overlay.querySelector('#fsCoaStatementClose').onclick=fsCoaCloseStatement;
@@ -6241,13 +6241,13 @@ async function fsCoaLoadStatement(accountId){
     }
     fsCoaStatementData.push(['','Period Totals','','',deb.toFixed(2),cred.toFixed(2),balance.toFixed(2)]);
     const tableStyle='width:100%;border-collapse:collapse;min-width:870px;font-variant-numeric:tabular-nums';
-    out.innerHTML=`<div class="statement-summary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:18px">
+    out.innerHTML=`<div class="statement-summary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:18px;flex:0 0 auto">
       <div class="card" style="padding:15px"><div class="muted">Opening Balance</div><b>KSh ${fsCoaAmount(opening)}</b></div>
       <div class="card" style="padding:15px"><div class="muted">Total Debit / In</div><b>KSh ${fsCoaAmount(deb)}</b></div>
       <div class="card" style="padding:15px"><div class="muted">Total Credit / Out</div><b>KSh ${fsCoaAmount(cred)}</b></div>
       <div class="card" style="padding:15px"><div class="muted">Closing Balance</div><b>KSh ${fsCoaAmount(balance)}</b></div>
     </div>
-       <div style="overflow-x:auto"><table style="${tableStyle}"><thead><tr><th>Date</th><th>Reference</th><th>Description</th><th>Corresponding Account</th><th>Debit</th><th>Credit</th><th>Running Balance</th></tr></thead><tbody><tr><td></td><td><b>Opening Balance</b></td><td></td><td></td><td></td><td></td><td style="text-align:right"><b>${fsCoaAmount(opening)}</b></td></tr>${rows||'<tr><td colspan="7">No posted transactions in selected period.</td></tr>'}<tr><td colspan="4"><b>Period Totals / Closing Balance</b></td><td style="text-align:right"><b>${fsCoaAmount(deb)}</b></td><td style="text-align:right"><b>${fsCoaAmount(cred)}</b></td><td style="text-align:right"><b>${fsCoaAmount(balance)}</b></td></tr></tbody></table></div>`;
+       <div id="fsCoaStatementTransactions" class="fs-account-statement-scroll" style="overflow:auto;flex:1 1 auto;min-height:0;max-height:none;overscroll-behavior:contain"><table style="${tableStyle};border-collapse:separate;border-spacing:0"><thead style="position:sticky;top:0;z-index:4;background:var(--card,#fff)"><tr><th>Date</th><th>Reference</th><th>Description</th><th>Corresponding Account</th><th>Debit</th><th>Credit</th><th>Running Balance</th></tr></thead><tbody><tr><td></td><td><b>Opening Balance</b></td><td></td><td></td><td></td><td></td><td style="text-align:right"><b>${fsCoaAmount(opening)}</b></td></tr>${rows||'<tr><td colspan="7">No posted transactions in selected period.</td></tr>'}<tr><td colspan="4"><b>Period Totals / Closing Balance</b></td><td style="text-align:right"><b>${fsCoaAmount(deb)}</b></td><td style="text-align:right"><b>${fsCoaAmount(cred)}</b></td><td style="text-align:right"><b>${fsCoaAmount(balance)}</b></td></tr></tbody></table></div>`;
   }catch(error){if(request!==fsCoaStatementRequest)return;out.textContent='Unable to load account statement: '+(error.message||String(error));console.error('[FinSight account statement]',error);}
 }
 function renderCloudCoaActions(){
