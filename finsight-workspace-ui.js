@@ -281,46 +281,4 @@ document.addEventListener('click',e=>{if(!e.target.closest('.fs-ui-more'))$('.fs
 document.addEventListener('DOMContentLoaded',schedule);
 document.addEventListener('finsight:cloud-state-loaded',schedule);
 schedule();
-
-/* Shared account-statement scroll frame. Does not alter transaction data or listeners. */
-(function installAccountStatementScroll(){
- if(window.__fsAccountStatementScroll)return;
- window.__fsAccountStatementScroll=true;
- const style=document.createElement('style');
- style.textContent=`
- .fs-account-statement-scroll{max-height:min(58vh,620px);overflow:auto;overscroll-behavior:contain;min-height:120px;scrollbar-gutter:stable}
- .fs-account-statement-scroll>table{width:100%}
- .fs-account-statement-scroll table thead th{position:sticky;top:0;z-index:3;background:#f5f6fa;box-shadow:0 1px 0 rgba(0,0,0,.08)}
- @media(max-width:700px){.fs-account-statement-scroll{max-height:55vh}}
- @media print{.fs-account-statement-scroll{max-height:none!important;overflow:visible!important}.fs-account-statement-scroll table thead th{position:static!important}}
- `;
- document.head.appendChild(style);
- let pending=false;
- function apply(){
-  pending=false;
-  const titles=[...document.querySelectorAll('h1,h2,h3,h4,[id*=modalTitle],.modal-title')]
-   .filter(el=>/^account statement\\b/i.test((el.textContent||'').trim()) && el.getClientRects().length);
-  for(const title of titles){
-   const root=title.closest('#appModal,.modal,[role="dialog"]')||title.closest('.page')||title.parentElement?.parentElement;
-   if(!root)continue;
-   const tables=[...root.querySelectorAll('table')].filter(t=>t.getClientRects().length&&t.querySelector('tbody'));
-   for(const table of tables){
-    if(table.closest('.fs-account-statement-scroll'))continue;
-    const heads=(table.querySelector('thead')?.textContent||'').toLowerCase();
-    if(!/running balance|corresponding account|reference/.test(heads))continue;
-    const frame=document.createElement('div');
-    frame.className='fs-account-statement-scroll';
-    frame.setAttribute('role','region');
-    frame.setAttribute('aria-label','Scrollable account statement transactions');
-    table.parentNode.insertBefore(frame,table);
-    frame.appendChild(table);
-   }
-  }
- }
- function schedule(){if(pending)return;pending=true;requestAnimationFrame(apply)}
- new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});
- document.addEventListener('DOMContentLoaded',schedule);
- schedule();
-})();
-
 })();
