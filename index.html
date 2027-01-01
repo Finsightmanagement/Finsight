@@ -5308,7 +5308,8 @@ function rebindMasterButtons(){
 function patchMoneySelect(select){
   if(!select)return;
   const current=select.value;
-  select.innerHTML=moneyOptions();
+  // Cheques may also settle or adjust any active sales clearing account.
+  select.innerHTML=select.id==='cBank' ? (state.accounts||[]).filter(a=>isMoneyAccount(a)||(a.active!==false&&a.type==='Asset'&&/^sales\s+clearing\b/i.test(String(a.name||'').trim()))).map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('') : moneyOptions();
   if(current && [...select.options].some(o=>o.value===current))select.value=current;
 }
 
