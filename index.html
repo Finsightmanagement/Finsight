@@ -4975,18 +4975,21 @@ async function balance(asOf){return Promise.all([rpc('get_balance_sheet',{p_comp
 function balanceHTML(rows,summary){const s=first(summary),assets=n(s,'total_assets'),liab=n(s,'total_liabilities'),eq=n(s,'total_equity'),diff=n(s,'balance_difference','difference');let body='';for(const sec of ['Assets','Liabilities','Equity']){const rs=arr(rows).filter(r=>String(v(r,'section','account_type')).toLowerCase()===sec.toLowerCase());if(rs.length)body+=`<tr class="section-row"><td colspan="2">${sec}</td></tr>`+rs.map(r=>`<tr><td>${esc(v(r,'account_name','name'))}</td><td>${money(n(r,'amount','balance'))}</td></tr>`).join('');}body+=`<tr class="subtotal"><td>Total Assets</td><td>${money(assets)}</td></tr><tr class="subtotal"><td>Total Liabilities</td><td>${money(liab)}</td></tr><tr class="subtotal"><td>Total Equity</td><td>${money(eq)}</td></tr><tr class="grand"><td>Balance Difference</td><td>${money(diff)}</td></tr>`;return `<table class="live-fin-table balance-vertical"><thead><tr><th>Account</th><th>Amount</th></tr></thead><tbody>${body}</tbody></table>`;}
 async function trial(start,end){return rpc('get_trial_balance',{p_company_id:window.finsightOnline.companyId,p_start_date:start,p_end_date:end});}
 function trialHTML(rows){let td=0,tc=0;const body=arr(rows).map(r=>{const deb=n(r,'period_debit','debit','debits'),cred=n(r,'period_credit','credit','credits'),close=n(r,'closing_balance','balance');td+=deb;tc+=cred;return `<tr><td>${esc(v(r,'account_name','name'))}</td><td>${esc(v(r,'account_type','type'))}</td><td>${money(n(r,'opening_balance'))}</td><td>${money(deb)}</td><td>${money(cred)}</td><td>${money(close)}</td></tr>`}).join('');return `<table class="live-fin-table"><thead><tr><th>Account</th><th>Type</th><th>Opening</th><th>Debit</th><th>Credit</th><th>Closing</th></tr></thead><tbody>${body||'<tr><td colspan="6" class="empty-state">No trial balance activity.</td></tr>'}<tr class="grand"><td colspan="3">Period Totals</td><td>${money(td)}</td><td>${money(tc)}</td><td>Difference ${money(td-tc)}</td></tr></tbody></table>`;}
+let fsAccountingRenderSequence=0;
 async function renderAccountingLive(){
+ const run=++fsAccountingRenderSequence;
  const pbox=q('#plBox'),cbox=q('#cfBox');if(!pbox||!cbox)return;
  const pd=dates(q('#plFrom')?.value,q('#plTo')?.value),cd=dates(q('#cfFrom')?.value,q('#cfTo')?.value);
  pbox.innerHTML='<div class="live-fin-loading">Loading live P&amp;L…</div>';
  cbox.innerHTML='<div class="live-fin-loading">Loading live cash flow…</div>';
  try{
   const [pr,cr,inv,posting,ptRevenue]=await Promise.all([pnl(pd.start,pd.end),cash(cd.start,cd.end),inventoryForPnl(pd.start,pd.end),postingForPnl(pd.start,pd.end),paymentTypeRevenue(pd.start,pd.end).then(data=>({data,error:null}),e=>({data:null,error:e.message||String(e)}))]);
+  if(run!==fsAccountingRenderSequence)return;
   pbox.innerHTML=pnlHTML(pr[0],pr[1],inv.data,inv.error,posting.data,posting.error,ptRevenue.data,ptRevenue.error);
   cbox.innerHTML='<div class="live-fin-note">Live from posted accounting journals.</div>'+cashHTML(cr[0],cr[1]);
- }catch(e){console.error('[FinSight Accounting P&L]',e);const h=`<div class="live-fin-error">${esc(e.message||String(e))}</div>`;pbox.innerHTML=h;cbox.innerHTML=h;}
+ }catch(e){if(run!==fsAccountingRenderSequence)return;console.error('[FinSight Accounting P&L]',e);const h=`<div class="live-fin-error">${esc(e.message||String(e))}</div>`;pbox.innerHTML=h;cbox.innerHTML=h;}
 }
-function ensureTrialTab(){if(!q('.report-tab[data-report="trial"]')){const tabs=q('.report-tabs');if(tabs)tabs.insertAdjacentHTML('beforeend','<button class="report-tab" data-report="trial">Trial Balance</button>');const reports=q('#reports');if(reports&&!q('#reportTrial'))reports.insertAdjacentHTML('beforeend','<div class="report-panel hidden" id="reportTrial"></div>');}q('.report-tab[data-report="trial"]')?.addEventListener('click',()=>{document.querySelectorAll('.report-tab').forEach(x=>x.classList.remove('active'));q('.report-tab[data-report="trial"]').classList.add('active');document.querySelectorAll('.report-panel').forEach(x=>{x.classList.add('hidden');x.classList.remove('active')});q('#reportTrial')?.classList.remove('hidden');q('#reportTrial')?.classList.add('active');});}
+function ensureTrialTab(){if(!q('.report-tab[data-report="trial"]')){const tabs=q('.report-tabs');if(tabs)tabs.insertAdjacentHTML('beforeend','<button class="report-tab" data-report="trial">Trial Balance</button>');const reports=q('#reports');if(reports&&!q('#reportTrial'))reports.insertAdjacentHTML('beforeend','<div class="report-panel hidden" id="reportTrial"></div>');}const trialTab=q('.report-tab[data-report="trial"]');if(trialTab&&!trialTab.dataset.fsTrialBound){trialTab.dataset.fsTrialBound='1';trialTab.addEventListener('click',()=>{document.querySelectorAll('.report-tab').forEach(x=>x.classList.remove('active'));q('.report-tab[data-report="trial"]').classList.add('active');document.querySelectorAll('.report-panel').forEach(x=>{x.classList.add('hidden');x.classList.remove('active')});q('#reportTrial')?.classList.remove('hidden');q('#reportTrial')?.classList.add('active');});}}
 let financialRenderId=0;
 async function renderFinancialReportsLive(){
  const currentRender=++financialRenderId;
@@ -6153,68 +6156,15 @@ async function fsCoaLoadStatement(accountId){
   if(!sb||!cid||!a){out.textContent='Select a company and try again.';return;}
   out.textContent='Loading posted journal transactions…';fsCoaStatementData=[];
   try{
-    // Load only the selected account's journal lines, never the entire company's journals.
-    const movements=[];
-    for(let offset=0;;offset+=750){
-      const {data,error}=await sb.from('journal_lines')
-        .select('id,journal_entry_id,account_id,debit,credit,description')
-        .eq('company_id',cid).eq('account_id',accountId)
-        .order('id',{ascending:true}).range(offset,offset+749);
-      if(error)throw error;
-      movements.push(...(data||[]));
-      if(!data||data.length<750)break;
-    }
-    const movementIds=[...new Set(movements.map(l=>String(l.journal_entry_id)))];
-    const entries=[];
-    for(let offset=0;offset<movementIds.length;offset+=100){
-      const {data,error}=await sb.from('journal_entries')
-        .select('id,entry_date,created_at,reference,memo,source_type,status')
-        .eq('company_id',cid).in('id',movementIds.slice(offset,offset+100));
-      if(error)throw error;
-      entries.push(...(data||[]));
-    }
-    // Manual voids stay in the audit ledger, but neither the original nor its
-    // compensating reversal belongs in the ordinary working account statement.
-    // Scope every lookup to the selected company to prevent cross-company reads.
-    const hiddenVoidedIds=new Set();
-    for(let offset=0;;offset+=750){
-      const {data,error}=await sb.from('fs_manual_journal_voids')
-        .select('journal_entry_id,reversal_entry_id')
-        .eq('company_id',cid)
-        .order('id',{ascending:true}).range(offset,offset+749);
-      if(error)throw error;
-      for(const record of data||[]){
-        hiddenVoidedIds.add(String(record.journal_entry_id));
-        hiddenVoidedIds.add(String(record.reversal_entry_id));
-      }
-      if(!data||data.length<750)break;
-    }
-    for(let offset=0;;offset+=750){
-      const {data,error}=await sb.from('fs_banking_voids')
-        .select('journal_entry_id,reversal_entry_id').eq('company_id',cid)
-        .order('id',{ascending:true}).range(offset,offset+749);
-      if(error)throw error;
-      for(const record of data||[]){
-        hiddenVoidedIds.add(String(record.journal_entry_id));
-        hiddenVoidedIds.add(String(record.reversal_entry_id));
-      }
-      if(!data||data.length<750)break;
-    }
-    const entryMap=new Map(entries
-      .filter(e=>e.status==='Posted'&&!hiddenVoidedIds.has(String(e.id)))
-      .map(e=>[String(e.id),e]));
-    // Fetch the other journal lines for the same entries to show the actual double-entry account(s).
-    // Batch by journal ID and company, so an account statement never reads another company's entries.
+    const {data:snapshot,error}=await sb.rpc('fs_account_statement_snapshot',{p_company:cid,p_account:accountId,p_to:to||null});
+    if(error)throw error;
+    const movements=snapshot?.movements||[];
+    const entryMap=new Map((snapshot?.entries||[]).map(e=>[String(e.id),e]));
     const relatedByJournal=new Map();
-    for(let offset=0;offset<movementIds.length;offset+=100){
-      const {data,error}=await sb.from('journal_lines').select('journal_entry_id,account_id,debit,credit')
-        .eq('company_id',cid).in('journal_entry_id',movementIds.slice(offset,offset+100));
-      if(error)throw error;
-      for(const line of (data||[])){
-        const key=String(line.journal_entry_id);
-        if(!relatedByJournal.has(key))relatedByJournal.set(key,[]);
-        relatedByJournal.get(key).push(line);
-      }
+    for(const line of snapshot?.related||[]){
+      const key=String(line.journal_entry_id);
+      if(!relatedByJournal.has(key))relatedByJournal.set(key,[]);
+      relatedByJournal.get(key).push(line);
     }
     if(request!==fsCoaStatementRequest||window.finsightOnline?.companyId!==cid||!document.getElementById('fsCoaStatementOverlay'))return;
     const accountNames=new Map((state.accounts||[]).map(acc=>[String(acc.id),acc.name]));
@@ -7588,12 +7538,14 @@ function renderCogsRows(){
   }).join(''):'<tr><td colspan="10"><div class="empty-state">No inventory activity for this period.</div></td></tr>';
 }
 function renderCogsStatus(){const h=q('#cogsPostingStatus'),b=q('#postCogsPeriodBtn');if(!h)return;const c=val(inv.summary,'cost_of_sales','calculated_cogs','cogs');if(inv.posting){h.className='cogs-status-card posted';h.innerHTML=`<b>Period already posted</b><div class="small-note">${esc(inv.start)} to ${esc(inv.end)} · Current calculated COGS ${money(c)}</div>`;if(b){b.disabled=true;b.textContent='COGS Already Posted'}}else{h.className='cogs-status-card';h.innerHTML=`<b>Period not posted</b><div class="small-note">Review opening stock, purchases and closing stock for ${esc(inv.start)} to ${esc(inv.end)}.</div>`;if(b){b.disabled=false;b.textContent='Post Period COGS'}}}
+let fsCogsRefreshSequence=0;
 async function refreshInventoryV1855(){
+  const run=++fsCogsRefreshSequence,companyAtStart=cid();
   const f=q('#cogsFrom')?.value,t=q('#cogsTo')?.value;if(!cid()||!f||!t)return;if(f>t)return toast('COGS From date cannot be after To date.');inv.start=f;inv.end=t;
   q('#inventoryTable').innerHTML='<tr><td colspan="10"><div class="empty-state">Loading live COGS…</div></td></tr>';
-  try{const [d,s,p]=await Promise.all([rpc('get_cogs_report',{p_company_id:cid(),p_start_date:f,p_end_date:t}),rpc('get_cogs_period_summary',{p_company_id:cid(),p_start_date:f,p_end_date:t}),loadCogsPosting(f,t)]);inv.detail=d||[];inv.summary=summaryObj(s);inv.posting=p;q('#openingVal').textContent=money(val(inv.summary,'opening_stock','opening_stock_value'));q('#purchVal').textContent=money(val(inv.summary,'purchases','purchase_value'));q('#closingVal').textContent=money(val(inv.summary,'closing_stock','closing_stock_value'));q('#calcCogs').textContent=money(val(inv.summary,'cost_of_sales','calculated_cogs','cogs'));renderCogsRows();renderCogsStatus();}catch(e){q('#inventoryTable').innerHTML=`<tr><td colspan="10"><div class="empty-state">${esc(e.message||String(e))}</div></td></tr>`;toast(e.message||String(e))}
+  try{const [d,s,p]=await Promise.all([rpc('get_cogs_report',{p_company_id:cid(),p_start_date:f,p_end_date:t}),rpc('get_cogs_period_summary',{p_company_id:cid(),p_start_date:f,p_end_date:t}),loadCogsPosting(f,t)]);if(run!==fsCogsRefreshSequence||cid()!==companyAtStart)return;inv.detail=d||[];inv.summary=summaryObj(s);inv.posting=p;q('#openingVal').textContent=money(val(inv.summary,'opening_stock','opening_stock_value'));q('#purchVal').textContent=money(val(inv.summary,'purchases','purchase_value'));q('#closingVal').textContent=money(val(inv.summary,'closing_stock','closing_stock_value'));q('#calcCogs').textContent=money(val(inv.summary,'cost_of_sales','calculated_cogs','cogs'));renderCogsRows();renderCogsStatus();}catch(e){if(run!==fsCogsRefreshSequence||cid()!==companyAtStart)return;q('#inventoryTable').innerHTML=`<tr><td colspan="10"><div class="empty-state">${esc(e.message||String(e))}</div></td></tr>`;toast(e.message||String(e))}
 }
-async function postCogsV1855(){if(inv.posting)return toast('This exact COGS period is already posted.');const invAcc=(state.accounts||[]).find(a=>a.active!==false&&String(a.sub||'').toLowerCase()==='inventory'),cogsAcc=(state.accounts||[]).find(a=>a.active!==false&&(['cost of sales','cogs'].includes(String(a.type||'').toLowerCase())||String(a.sub||'').toLowerCase()==='cogs'));if(!invAcc||!cogsAcc)return toast('Inventory and Cost of Sales accounts are required.');if(!confirm(`Post COGS for ${inv.start} to ${inv.end}?`))return;const b=q('#postCogsPeriodBtn');b.disabled=true;try{await rpc('post_cogs_period',{p_company_id:cid(),p_period_start:inv.start,p_period_end:inv.end,p_inventory_account_id:invAcc.id,p_cogs_account_id:cogsAcc.id,p_reference:`COGS ${inv.start} to ${inv.end}`,p_memo:'Posted from FinSight Inventory & COGS'});toast('COGS period posted');await refreshInventoryV1855()}catch(e){toast(e.message||String(e));b.disabled=false}}
+async function postCogsV1855(){if(inv.posting)return toast('This exact COGS period is already posted.');const invAcc=(state.accounts||[]).find(a=>a.active!==false&&String(a.sub||'').toLowerCase()==='inventory'),cogsAcc=(state.accounts||[]).find(a=>a.active!==false&&(['cost of sales','cogs'].includes(String(a.type||'').toLowerCase())||String(a.sub||'').toLowerCase()==='cogs'));if(!invAcc||!cogsAcc)return toast('Inventory and Cost of Sales accounts are required.');if(!confirm(`Post COGS for ${inv.start} to ${inv.end}?`))return;const b=q('#postCogsPeriodBtn');b.disabled=true;try{await rpc('post_cogs_period',{p_company_id:cid(),p_period_start:inv.start,p_period_end:inv.end,p_inventory_account_id:invAcc.id,p_cogs_account_id:cogsAcc.id,p_reference:`COGS ${inv.start} to ${inv.end}`,p_memo:'Posted from FinSight Inventory & COGS'});toast('COGS period posted');window.fsInvalidateLedgerBalances?.();await refreshInventoryV1855()}catch(e){toast(e.message||String(e));b.disabled=false}}
 function stockItems(){return state.stockItems||[]}
 function reconItems(){return state.stockItems||[]}
 function reconQty(v){return v==null?'—':num(v).toLocaleString('en-KE',{maximumFractionDigits:3})}
@@ -9916,8 +9868,9 @@ async function saveJournal(){if(!checkJournal())return;const date=el('fs15-date'
  try{const prepared=lines.filter(x=>x.acc||x.dr||x.cr).map(x=>({account_id:x.acc,debit:Number(x.dr||0),credit:Number(x.cr||0),description:x.desc||memo}));const method=editing?'fs_edit_manual_journal':'fs_post_manual_journal';const payload=editing?{p_company:company(),p_journal_id:editing,p_date:date,p_reference:ref,p_memo:memo,p_lines:prepared,p_reason:reason}:{p_company:company(),p_date:date,p_reference:ref,p_memo:memo,p_lines:prepared};const {data,error}=await sb().rpc(method,payload);if(error)throw Error(error.message);
  window.fsInvalidateLedgerBalances?.();editing=null;lines=blank();drawJournal(el('fs15-content'));await loadHistory();status('Journal '+(method==='fs_edit_manual_journal'?'corrected':'posted')+' successfully: '+data);
  }catch(e){status('Journal save failed: '+e.message,true);el('fs15-editor-feedback')?.scrollIntoView({block:'nearest'})}finally{const b=el('fs15-save');if(b)b.disabled=false}}
-async function loadHistory(){const body=el('fs15-history');if(!body)return;body.innerHTML='<tr><td colspan="7">Loading…</td></tr>';try{const pageSize=25;const {data,error}=await sb().from('journal_entries').select('id,entry_date,reference,memo,status,created_at,source_type,journal_lines(debit,credit)').eq('company_id',company()).eq('source_type','Manual Journal').order('entry_date',{ascending:false}).order('created_at',{ascending:false}).range(historyPage*pageSize,historyPage*pageSize+pageSize);if(error)throw Error(error.message);const rows=(data||[]).slice(0,pageSize);body.innerHTML=rows.map(j=>{const debit=(j.journal_lines||[]).reduce((n,x)=>n+Number(x.debit||0),0),credit=(j.journal_lines||[]).reduce((n,x)=>n+Number(x.credit||0),0);return `<tr><td>${esc(j.entry_date)}</td><td>${esc(j.reference||'—')}</td><td>${esc(j.memo||'—')}</td><td>${esc(j.status)}</td><td class="fs15-number">${fmt(debit)}</td><td class="fs15-number">${fmt(credit)}</td><td><button class="btn" data-fs15-edit="${esc(j.id)}">Edit</button></td></tr>`}).join('')||'<tr><td colspan="7">No manual journals found.</td></tr>';body.querySelectorAll('[data-fs15-edit]').forEach(b=>b.onclick=()=>openEdit(b.dataset.fs15Edit));el('fs15-page-label').textContent=`Page ${historyPage+1}`;el('fs15-prev').disabled=historyPage===0;el('fs15-next').disabled=(data||[]).length<=pageSize;
- }catch(e){body.innerHTML='<tr><td colspan="7">Could not load journal history.</td></tr>';status('History loading failed: '+e.message,true)}}
+let fsJournalHistorySequence=0;
+async function loadHistory(){const body=el('fs15-history');if(!body)return;const run=++fsJournalHistorySequence,page=historyPage,co=company();if(!body.rows?.length)body.innerHTML='<tr><td colspan="7">Loading…</td></tr>';try{const pageSize=25;const {data,error}=await sb().from('journal_entries').select('id,entry_date,reference,memo,status,created_at,source_type,journal_lines(debit,credit)').eq('company_id',company()).eq('source_type','Manual Journal').order('entry_date',{ascending:false}).order('created_at',{ascending:false}).range(page*pageSize,page*pageSize+pageSize);if(run!==fsJournalHistorySequence||company()!==co)return;if(error)throw Error(error.message);const rows=(data||[]).slice(0,pageSize);body.innerHTML=rows.map(j=>{const debit=(j.journal_lines||[]).reduce((n,x)=>n+Number(x.debit||0),0),credit=(j.journal_lines||[]).reduce((n,x)=>n+Number(x.credit||0),0);return `<tr><td>${esc(j.entry_date)}</td><td>${esc(j.reference||'—')}</td><td>${esc(j.memo||'—')}</td><td>${esc(j.status)}</td><td class="fs15-number">${fmt(debit)}</td><td class="fs15-number">${fmt(credit)}</td><td><button class="btn" data-fs15-edit="${esc(j.id)}">Edit</button></td></tr>`}).join('')||'<tr><td colspan="7">No manual journals found.</td></tr>';body.querySelectorAll('[data-fs15-edit]').forEach(b=>b.onclick=()=>openEdit(b.dataset.fs15Edit));el('fs15-page-label').textContent=`Page ${historyPage+1}`;el('fs15-prev').disabled=historyPage===0;el('fs15-next').disabled=(data||[]).length<=pageSize;
+ }catch(e){if(run!==fsJournalHistorySequence||company()!==co)return;body.innerHTML='<tr><td colspan="7">Could not load journal history.</td></tr>';status('History loading failed: '+e.message,true)}}
 async function openEdit(id){try{const {data:entry,error}=await sb().from('journal_entries').select('id,entry_date,reference,memo,status,source_type,source_id').eq('company_id',company()).eq('id',id).single();if(error)throw Error(error.message);if(entry.source_type!=='Manual Journal'||entry.source_id||entry.status!=='Posted')throw Error('This journal cannot be edited.');const {data:items,error:lineError}=await sb().from('journal_lines').select('account_id,description,debit,credit').eq('company_id',company()).eq('journal_entry_id',id).order('created_at',{ascending:true});if(lineError)throw Error(lineError.message);if(!items?.length)throw Error('No journal lines found.');editing=id;el('fs15-editor-overlay').style.display='flex';lines=items.map(x=>({acc:x.account_id,dr:Number(x.debit)>0?String(x.debit):'',cr:Number(x.credit)>0?String(x.credit):'',desc:x.description||''}));el('fs15-date').value=entry.entry_date;el('fs15-ref').value=entry.reference||'';el('fs15-memo').value=entry.memo||'';el('fs15-editor-title').textContent='Edit General Journal';el('fs15-save').textContent='Save Correction';el('fs15-cancel').style.display='';el('fs15-reason-wrap').style.display='';drawLines();el('fs15-editor-title').scrollIntoView({behavior:'smooth',block:'start'});status('');}catch(e){status('Cannot edit journal: '+e.message,true)}}
 document.addEventListener('finsight:cloud-state-loaded',boot);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
