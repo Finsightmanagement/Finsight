@@ -4169,9 +4169,38 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
             p_lines:lines
           });
           if(error)throw error;
+          // The RPC has committed. Never treat a refresh failure as a failed posting.
           closeModal();
-          if(typeof window.finsightReloadCloudState==='function')await window.finsightReloadCloudState({tables:['cheques','cheque_lines','supplier_bill_payments','fs_supplier_bank_credits','supplier_bills']});
           toast('Cheque posted');
+          window.fsInvalidateLedgerBalances?.();
+          const companyAtPost=online.companyId;
+          const affectsPayables=lines.some(x=>isAccountsPayable(x.account_id));
+          const affectsPetty=lines.some(x=>{const a=(state.accounts||[]).find(y=>y.id===x.account_id);return a?.type==='Asset'&&(String(a.sub||'').toLowerCase()==='cash'||/petty cash/i.test(a.name||''));});
+          const changed=['cheques','cheque_lines'];
+          if(affectsPayables)changed.push('supplier_bill_payments','fs_supplier_bank_credits','supplier_bills');
+          if(affectsPetty)changed.push('petty_cash_transactions');
+          if(window.finsightOnline?.companyId===companyAtPost && data && !(state.cheques||[]).some(x=>x.id===data)){
+            const total=lines.reduce((n,x)=>n+Number(x.amount||0),0);
+            state.cheques=[{id:data,date,no,payee,bankId:paymentAccount,memo,total,lines:lines.map(x=>({desc:x.description,accountId:x.account_id,qty:1,rate:x.amount,gross:x.amount,net:x.amount,vatRate:0,supplierId:x.supplier_id}))},...(state.cheques||[])];
+            const table=document.getElementById('chequeTable');
+            if(table){
+              const tr=document.createElement('tr');
+              const name=(state.accounts||[]).find(a=>a.id===paymentAccount)?.name||'';
+              for(const value of [date,no||'—',payee,name,lines.length,fmt(total),memo]){
+                const td=document.createElement('td');td.textContent=String(value??'');tr.appendChild(td);
+              }
+              if(table.querySelector('.empty-state'))table.replaceChildren();
+              table.prepend(tr);
+            }
+          }
+          // Yield to the browser so the confirmed result is painted before refreshing.
+          setTimeout(()=>{
+            if(window.finsightOnline?.companyId!==companyAtPost)return;
+            Promise.resolve(window.finsightReloadCloudState?.({tables:changed})).catch(refreshError=>{
+              console.error('[FinSight] Cheque posted; refresh failed',refreshError);
+              toast('Cheque posted. Use Refresh if the list is not updated.');
+            });
+          },0);
         }catch(e){
           console.error('[FinSight Phase 2D] Write Cheque failed',e);
           toast(e?.message||'Unable to post cheque.');
@@ -7020,7 +7049,7 @@ function renderVariance(){const f=q('#varianceFrom')?.value||q('#dashboardFrom')
  const op=latestStock([...priorClosing,...initialOpening],si.name,f),cl=latestStock(state.stock.closing||[],si.name,t,f),opening=num(op?.qty),purch=purchaseQty(si.name,f,t),theo=theoreticalUsage(si.name,f,t),expected=opening+purch-theo,actual=num(cl?.qty),variance=actual-expected,w=typeof weightedCost==='function'?num(weightedCost(si.name)):num(cl?.unitCost||op?.unitCost),value=variance*w,actualUse=opening+purch-actual;return{name:si.name,opening,purch,theo,expected,actual,variance,w,value,actualUse,hasClosing:!!cl}});let tv=0,av=0,vv=0,count=0;rows.forEach(r=>{tv+=r.theo*r.w;av+=r.actualUse*r.w;vv+=r.value;if(Math.abs(r.variance)>.0005)count++});q('#varianceTheoValue').textContent=money(tv);q('#varianceActualValue').textContent=money(av);q('#varianceValue').textContent=money(vv);q('#varianceItemCount').textContent=count;q('#stockVarianceRows').innerHTML=rows.length?rows.map(r=>`<tr><td><b>${html(r.name)}</b></td><td>${r.opening.toFixed(3)}</td><td>${r.purch.toFixed(3)}</td><td>${r.theo.toFixed(3)}</td><td>${r.expected.toFixed(3)}</td><td>${r.hasClosing?r.actual.toFixed(3):'No count'}</td><td class="${r.variance<-.0005?'variance-short':r.variance>.0005?'variance-over':'variance-ok'}">${r.hasClosing?r.variance.toFixed(3):'—'}</td><td>${money(r.w)}</td><td class="${r.value<-.005?'variance-short':r.value>.005?'variance-over':'variance-ok'}">${r.hasClosing?money(r.value):'—'}</td><td>${!r.hasClosing?'<span class="badge amber">Missing Closing</span>':Math.abs(r.variance)<=.0005?'<span class="badge green">Matched</span>':r.variance<0?'<span class="badge amber">Shortage</span>':'<span class="badge blue">Over</span>'}</td></tr>`).join(''):'<tr><td colspan="10"><div class="empty-state">No stock items.</div></td></tr>'}
 
 function bind(){const rb=q('#recipeManagerBtn');if(rb)rb.onclick=window.openRecipeManager;const ps=q('#postSalesBtn');if(ps)ps.onclick=window.openSalesForm;q('#applyDashboardDates')&&(q('#applyDashboardDates').onclick=renderDashboardV1854);q('#dashboardTodayBtn')&&(q('#dashboardTodayBtn').onclick=()=>{const d=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());q('#dashboardFrom').value=d;q('#dashboardTo').value=d;renderDashboardV1854()});q('#dashboardMonthBtn')&&(q('#dashboardMonthBtn').onclick=()=>{const d=state.dashboardSummary?.latestSalesDate||today();q('#dashboardFrom').value=d.slice(0,8)+'01';q('#dashboardTo').value=d;renderDashboardV1854()});q('#applyVarianceDates')&&(q('#applyVarianceDates').onclick=renderVariance);const pdf=q('#downloadDashboardPdfBtn');if(pdf)pdf.onclick=()=>{renderDashboardV1854();const {f,t}=dashboardDates();q('#dashboardPrintPeriod').textContent=`${f} to ${t} · Generated ${new Date().toLocaleString()}`;document.body.classList.add('print-dashboard');window.print();setTimeout(()=>document.body.classList.remove('print-dashboard'),800)}}
-async function afterCloud(){try{await loadRecipes()}catch(e){console.warn('[FinSight V18.5.4 Recipes]',e.message)}bind();renderDashboardV1854();renderVariance()}
+async function afterCloud(event){const tables=event?.detail?.changedTables;if(Array.isArray(tables)&&tables.every(t=>['cheques','cheque_lines','supplier_bill_payments','fs_supplier_bank_credits','petty_cash_transactions'].includes(t))){bind();return;}try{await loadRecipes()}catch(e){console.warn('[FinSight V18.5.4 Recipes]',e.message)}bind();renderDashboardV1854();renderVariance()}
 document.addEventListener('finsight:cloud-state-loaded',afterCloud);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{bind();setTimeout(afterCloud,700)});else{bind();setTimeout(afterCloud,700)}
 })();
 </script>
