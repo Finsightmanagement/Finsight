@@ -3497,6 +3497,36 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
     cloudRefreshQueue=task.catch(()=>{cloudRows.clear();});
     return task;
   };
+  // A confirmed cheque changes its own header/lines and, for replenishment, petty cash.
+  // Merge only these records into the cached snapshot; do not hydrate/render every module.
+  window.finsightSyncPostedCheque=function(companyId,chequeId,affectsPetty){
+    const task=cloudRefreshQueue.then(async()=>{
+      if(window.finsightOnline?.companyId!==companyId||cloudRowsCompany!==companyId)return;
+      const [header,detail]=await Promise.all([
+        sb.from('cheques').select('*').eq('company_id',companyId).eq('id',chequeId).single(),
+        sb.from('cheque_lines').select('*').eq('company_id',companyId).eq('cheque_id',chequeId)
+      ]);
+      if(header.error||detail.error)throw header.error||detail.error;
+      if(window.finsightOnline?.companyId!==companyId||cloudRowsCompany!==companyId)return;
+      const c=header.data,lines=detail.data||[];
+      if(cloudRows.has('cheques'))cloudRows.set('cheques',[...(cloudRows.get('cheques')||[]).filter(x=>x.id!==chequeId),c]);
+      if(cloudRows.has('cheque_lines'))cloudRows.set('cheque_lines',[...(cloudRows.get('cheque_lines')||[]).filter(x=>x.cheque_id!==chequeId),...lines]);
+      const suppliers=new Map((cloudRows.get('suppliers')||[]).filter(x=>x.company_id===companyId).map(x=>[x.id,x.name]));
+      const confirmed={id:c.id,date:c.cheque_date||'',no:c.cheque_no||'',payee:c.payee||'',bankId:c.payment_account_id,memo:c.memo||'',total:Number(c.total_amount||0),lines:lines.map(l=>({desc:l.description||'',accountId:l.account_id,qty:1,rate:Number(l.amount||0),gross:Number(l.amount||0),net:Number(l.amount||0),vatRate:0,supplierId:l.supplier_id||null,supplier:suppliers.get(l.supplier_id)||''}))};
+      state.cheques=[confirmed,...(state.cheques||[]).filter(x=>x.id!==chequeId)];
+      if(affectsPetty){
+        const petty=await q('petty_cash_transactions','transaction_date',new Set(['petty_cash_transactions']));
+        if(window.finsightOnline?.companyId!==companyId||cloudRowsCompany!==companyId)return;
+        state.onlinePettyTransactions=petty.filter(x=>x.company_id===companyId);
+      }
+      window.fsInvalidateLedgerBalances?.();
+      if(document.getElementById('accounting')?.classList.contains('active'))window.finsightRenderLiveAccounting?.();
+      if(document.getElementById('reports')?.classList.contains('active'))window.finsightRenderLiveFinancialReports?.();
+      if(document.getElementById('banking')?.classList.contains('active'))window.renderBanking?.();
+    });
+    cloudRefreshQueue=task.catch(()=>{cloudRows.delete('cheques');cloudRows.delete('cheque_lines');if(affectsPetty)cloudRows.delete('petty_cash_transactions');});
+    return task;
+  };
   async function signIn(){errEl.textContent='';loginBtn.disabled=true;loginBtn.textContent='Signing in…';try{const email=emailEl.value.trim(),password=passEl.value;if(!email||!password)throw new Error('Enter your email and password.');const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;await loadCloudState();enableIdleTimeout()}catch(e){fail(e.message||String(e))}finally{loginBtn.disabled=false;loginBtn.textContent='Sign In'}}
   // A browser refresh starts a new login: never reuse the previous browser-stored session.
   try{localStorage.removeItem('sb-kwyvytwyhslhmdqtfrkf-auth-token')}catch(_){}
@@ -4174,14 +4204,10 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
           toast('Cheque posted');
           window.fsInvalidateLedgerBalances?.();
           const companyAtPost=online.companyId;
-          const affectsPayables=lines.some(x=>isAccountsPayable(x.account_id));
           const affectsPetty=lines.some(x=>{const a=(state.accounts||[]).find(y=>y.id===x.account_id);return a?.type==='Asset'&&(String(a.sub||'').toLowerCase()==='cash'||/petty cash/i.test(a.name||''));});
-          const changed=['cheques','cheque_lines'];
-          if(affectsPayables)changed.push('supplier_bill_payments','fs_supplier_bank_credits','supplier_bills');
-          if(affectsPetty)changed.push('petty_cash_transactions');
           if(window.finsightOnline?.companyId===companyAtPost && data && !(state.cheques||[]).some(x=>x.id===data)){
             const total=lines.reduce((n,x)=>n+Number(x.amount||0),0);
-            state.cheques=[{id:data,date,no,payee,bankId:paymentAccount,memo,total,lines:lines.map(x=>({desc:x.description,accountId:x.account_id,qty:1,rate:x.amount,gross:x.amount,net:x.amount,vatRate:0,supplierId:x.supplier_id}))},...(state.cheques||[])];
+            state.cheques=[{id:data,date,no,payee,bankId:paymentAccount,memo,total,lines:lines.map(x=>({desc:x.description,accountId:x.account_id,qty:1,rate:x.amount,gross:x.amount,net:x.amount,vatRate:0,supplierId:x.supplier_id,supplier:suppliers.find(y=>y.id===x.supplier_id)?.name||''}))},...(state.cheques||[])];
             const table=document.getElementById('chequeTable');
             if(table){
               const tr=document.createElement('tr');
@@ -4196,7 +4222,7 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
           // Yield to the browser so the confirmed result is painted before refreshing.
           setTimeout(()=>{
             if(window.finsightOnline?.companyId!==companyAtPost)return;
-            Promise.resolve(window.finsightReloadCloudState?.({tables:changed})).catch(refreshError=>{
+            Promise.resolve(window.finsightSyncPostedCheque(companyAtPost,data,affectsPetty)).catch(refreshError=>{
               console.error('[FinSight] Cheque posted; refresh failed',refreshError);
               toast('Cheque posted. Use Refresh if the list is not updated.');
             });
