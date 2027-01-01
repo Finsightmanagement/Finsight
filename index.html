@@ -3436,8 +3436,9 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
     const selected=Array.isArray(options?.tables)&&options.tables.length?new Set(options.tables):null;
     if(!selected)setStatus('Loading cloud data…');
     const {data:{user},error:userErr}=await sb.auth.getUser(); if(userErr||!user)throw userErr||new Error('No signed-in user');
-    const {data:profile,error:profileErr}=await sb.from('profiles').select('id,company_id,full_name,role').eq('id',user.id).single(); if(profileErr||!profile)throw profileErr||new Error('FinSight profile not found');
-    const {data:memberships,error:membershipErr}=await sb.from('company_memberships').select('company_id,role,is_active').eq('user_id',user.id).eq('is_active',true); if(membershipErr)throw membershipErr;
+    const [profileResult,membershipResult]=await Promise.all([sb.from('profiles').select('id,company_id,full_name,role').eq('id',user.id).single(),sb.from('company_memberships').select('company_id,role,is_active').eq('user_id',user.id).eq('is_active',true)]);
+    const {data:profile,error:profileErr}=profileResult;if(profileErr||!profile)throw profileErr||new Error('FinSight profile not found');
+    const {data:memberships,error:membershipErr}=membershipResult;if(membershipErr)throw membershipErr;
     const membership=(memberships||[])[0]; if(!membership)throw new Error('No active FinSight company membership found');
     const cid=membership.company_id;
     if(cloudRowsCompany!==cid){cloudRows.clear();cloudRowsCompany=cid;}
@@ -3491,6 +3492,7 @@ window.finsightPasswordRecovery={attach,isActive:()=>mode!=='login'||recoverySes
   // snapshots over newer results. A failed refresh must not block later saves.
   let cloudRefreshQueue=Promise.resolve();
   window.finsightReloadCloudState=function(options){
+    document.dispatchEvent(new CustomEvent('finsight:cloud-refresh-start'));
     const task=cloudRefreshQueue.then(()=>loadCloudState(options));
     cloudRefreshQueue=task.catch(()=>{cloudRows.clear();});
     return task;
@@ -6023,40 +6025,47 @@ async function deactivateAccount(id){
 let fsCoaBalanceRun=0;
 let fsDashBankRun=0;
 let fsLedgerCache={companyId:null,stamp:0,totals:null,pending:null};
+function fsLedgerCached(cid){return fsLedgerCache.companyId===cid?fsLedgerCache.totals:null;}
+function fsLedgerText(a){
+  const totals=fsLedgerCached(window.finsightOnline?.companyId);
+  if(!totals)return '—';
+  const t=totals.get(String(a.id))||{dr:0,cr:0};
+  return (['Liability','Equity','Income'].includes(a.type)?t.cr-t.dr:t.dr-t.cr).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
 async function fsLedgerTotals(cid){
-  const now=Date.now();
-  if(fsLedgerCache.companyId===cid){
-    if(fsLedgerCache.pending)return fsLedgerCache.pending;
-    if(fsLedgerCache.totals && now-fsLedgerCache.stamp<4000)return fsLedgerCache.totals;
-  }else fsLedgerCache={companyId:cid,stamp:0,totals:null,pending:null};
+  if(fsLedgerCache.companyId!==cid)fsLedgerCache={companyId:cid,stamp:0,totals:null,pending:null};
+  const cache=fsLedgerCache;
+  if(cache.pending)return cache.pending;
+  if(cache.totals&&Date.now()-cache.stamp<4000)return cache.totals;
   const pending=(async()=>{
-    const sb=window.finsightSupabase;
-    const totals=new Map();
-    for(let offset=0;;offset+=750){
-      const {data,error}=await sb.from('journal_lines').select('id,account_id,debit,credit')
-        .eq('company_id',cid).order('id',{ascending:true}).range(offset,offset+749);
-      if(error)throw error;
-      for(const l of data||[]){
-        const id=String(l.account_id);
-        const t=totals.get(id)||{dr:0,cr:0};
-        t.dr+=Number(l.debit||0);t.cr+=Number(l.credit||0);totals.set(id,t);
-      }
-      if(!data||data.length<750)break;
-    }
-    if(fsLedgerCache.companyId===cid){fsLedgerCache.totals=totals;fsLedgerCache.stamp=Date.now();}
+    const {data,error}=await window.finsightSupabase.rpc('fs_posted_ledger_totals',{p_company:cid});
+    if(error)throw error;
+    const totals=new Map((data||[]).map(l=>[String(l.account_id),{dr:Number(l.debit||0),cr:Number(l.credit||0)}]));
+    if(fsLedgerCache===cache){cache.totals=totals;cache.stamp=Date.now();}
     return totals;
   })();
-  fsLedgerCache.pending=pending;
-  try{return await pending;}
-  finally{if(fsLedgerCache.companyId===cid&&fsLedgerCache.pending===pending)fsLedgerCache.pending=null;}
+  cache.pending=pending;
+  try{return await pending;}finally{if(cache.pending===pending)cache.pending=null;}
 }
+window.fsInvalidateLedgerBalances=function(){
+  const cid=window.finsightOnline?.companyId;
+  if(!cid||window.finsightOnline?.role==='clerk')return;
+  fsLedgerCache={companyId:cid,stamp:0,totals:fsLedgerCached(cid),pending:null};
+  fsCoaBalanceRun++;fsDashBankRun++;
+  fsLoadCoaBalances();window.fsRefreshDashboardBankGL?.();
+};
+document.addEventListener('finsight:cloud-refresh-start',()=>window.fsInvalidateLedgerBalances());
+document.addEventListener('finsight:cloud-state-loaded',()=>window.fsInvalidateLedgerBalances());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.fsInvalidateLedgerBalances()});
+window.addEventListener('online',()=>window.fsInvalidateLedgerBalances());
 async function fsLoadCoaBalances(){
   const run=++fsCoaBalanceRun;
   const cid=window.finsightOnline?.companyId;
   if(!window.finsightSupabase||!cid)return;
   const cells=[...document.querySelectorAll('#coaTable [data-fs-coa-balance]')];
   if(!cells.length)return;
-  cells.forEach(n=>n.textContent='Loading…');
+  const cached=fsLedgerCached(cid);
+  if(cached){const byId=new Map((state.accounts||[]).map(a=>[String(a.id),a]));cells.forEach(n=>{const a=byId.get(String(n.dataset.fsCoaBalance));if(a)n.textContent=fsLedgerText(a);});}
   try{
     const totals=await fsLedgerTotals(cid);
     if(run!==fsCoaBalanceRun||window.finsightOnline?.companyId!==cid)return;
@@ -6071,7 +6080,7 @@ async function fsLoadCoaBalances(){
     }
   }catch(error){
     if(run!==fsCoaBalanceRun)return;
-    document.querySelectorAll('#coaTable [data-fs-coa-balance]').forEach(n=>{n.textContent='Unavailable';n.title=error.message||String(error)});
+    document.querySelectorAll('#coaTable [data-fs-coa-balance]').forEach(n=>{if(!fsLedgerCached(cid))n.textContent='Unavailable';n.title='Balance refresh failed; displayed value may be outdated: '+(error.message||String(error))});
     console.error('[FinSight COA balances]',error);
   }
 }
@@ -6079,6 +6088,7 @@ window.fsRefreshDashboardBankGL=async function(){
   const run=++fsDashBankRun,cid=window.finsightOnline?.companyId;
   const nodes=[...document.querySelectorAll('#bankCards [data-fs-bank-ledger]')];
   if(!window.finsightSupabase||!cid||!nodes.length)return;
+  const cached=fsLedgerCached(cid);if(cached)for(const node of nodes){const t=cached.get(String(node.dataset.fsBankLedger))||{dr:0,cr:0};node.textContent='KSh '+(t.dr-t.cr).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2});}
   try{
     const totals=await fsLedgerTotals(cid);
     if(run!==fsDashBankRun||window.finsightOnline?.companyId!==cid)return;
@@ -6088,7 +6098,7 @@ window.fsRefreshDashboardBankGL=async function(){
     }
   }catch(err){
     if(run!==fsDashBankRun)return;
-    for(const node of document.querySelectorAll('#bankCards [data-fs-bank-ledger]'))node.textContent='Unavailable';
+    for(const node of document.querySelectorAll('#bankCards [data-fs-bank-ledger]')){if(!fsLedgerCached(cid))node.textContent='Unavailable';node.title='Balance refresh failed; displayed value may be outdated';}
     console.error('[FinSight Dashboard bank GL]',err);
   }
 };
@@ -6292,7 +6302,7 @@ function renderCloudCoaActions(){
       <td>${esc(a.type)}</td>
       <td>${esc(a.sub)}</td>
       <td>${esc(a.cashflow)}</td>
-      <td style="text-align:right;font-variant-numeric:tabular-nums"><span data-fs-coa-balance="${esc(a.id)}">Loading…</span></td>
+      <td style="text-align:right;font-variant-numeric:tabular-nums"><span data-fs-coa-balance="${esc(a.id)}">${fsLedgerText(a)}</span></td>
       <td><span class="badge ${a.active===false?'amber':'green'}">${a.active===false?'Inactive':'Active'}</span></td>
       <td><div class="account-actions">
         <button class="mini-btn fsCoaViewStatement" data-id="${esc(a.id)}" type="button">Statement</button>
@@ -9904,7 +9914,7 @@ async function saveJournal(){if(!checkJournal())return;const date=el('fs15-date'
  if(!confirm(editing?'Replace the existing journal lines and save this audited correction?':'Post this balanced General Journal to the ledger?'))return;
  const btn=el('fs15-save');btn.disabled=true;
  try{const prepared=lines.filter(x=>x.acc||x.dr||x.cr).map(x=>({account_id:x.acc,debit:Number(x.dr||0),credit:Number(x.cr||0),description:x.desc||memo}));const method=editing?'fs_edit_manual_journal':'fs_post_manual_journal';const payload=editing?{p_company:company(),p_journal_id:editing,p_date:date,p_reference:ref,p_memo:memo,p_lines:prepared,p_reason:reason}:{p_company:company(),p_date:date,p_reference:ref,p_memo:memo,p_lines:prepared};const {data,error}=await sb().rpc(method,payload);if(error)throw Error(error.message);
- editing=null;lines=blank();drawJournal(el('fs15-content'));await loadHistory();status('Journal '+(method==='fs_edit_manual_journal'?'corrected':'posted')+' successfully: '+data);
+ window.fsInvalidateLedgerBalances?.();editing=null;lines=blank();drawJournal(el('fs15-content'));await loadHistory();status('Journal '+(method==='fs_edit_manual_journal'?'corrected':'posted')+' successfully: '+data);
  }catch(e){status('Journal save failed: '+e.message,true);el('fs15-editor-feedback')?.scrollIntoView({block:'nearest'})}finally{const b=el('fs15-save');if(b)b.disabled=false}}
 async function loadHistory(){const body=el('fs15-history');if(!body)return;body.innerHTML='<tr><td colspan="7">Loading…</td></tr>';try{const pageSize=25;const {data,error}=await sb().from('journal_entries').select('id,entry_date,reference,memo,status,created_at,source_type,journal_lines(debit,credit)').eq('company_id',company()).eq('source_type','Manual Journal').order('entry_date',{ascending:false}).order('created_at',{ascending:false}).range(historyPage*pageSize,historyPage*pageSize+pageSize);if(error)throw Error(error.message);const rows=(data||[]).slice(0,pageSize);body.innerHTML=rows.map(j=>{const debit=(j.journal_lines||[]).reduce((n,x)=>n+Number(x.debit||0),0),credit=(j.journal_lines||[]).reduce((n,x)=>n+Number(x.credit||0),0);return `<tr><td>${esc(j.entry_date)}</td><td>${esc(j.reference||'—')}</td><td>${esc(j.memo||'—')}</td><td>${esc(j.status)}</td><td class="fs15-number">${fmt(debit)}</td><td class="fs15-number">${fmt(credit)}</td><td><button class="btn" data-fs15-edit="${esc(j.id)}">Edit</button></td></tr>`}).join('')||'<tr><td colspan="7">No manual journals found.</td></tr>';body.querySelectorAll('[data-fs15-edit]').forEach(b=>b.onclick=()=>openEdit(b.dataset.fs15Edit));el('fs15-page-label').textContent=`Page ${historyPage+1}`;el('fs15-prev').disabled=historyPage===0;el('fs15-next').disabled=(data||[]).length<=pageSize;
  }catch(e){body.innerHTML='<tr><td colspan="7">Could not load journal history.</td></tr>';status('History loading failed: '+e.message,true)}}
@@ -11121,9 +11131,10 @@ bind();document.addEventListener('finsight:cloud-state-loaded',bind);
     finally{busy=false;const b=byId('fsTxnVoid');if(b)b.disabled=false}
   }
   async function refreshStatement(){
+    window.fsInvalidateLedgerBalances?.();
     const overlay=byId('fsCoaStatementOverlay');const acc=overlay&&overlay.dataset.accountId;
     if(acc&&typeof fsCoaLoadStatement==='function')await fsCoaLoadStatement(String(acc));
-    if(typeof fsLoadCoaBalances==='function')fsLoadCoaBalances();
+    window.fsInvalidateLedgerBalances?.();
   }
   function rowFor(target){return target.closest&&target.closest('#fsCoaStatementResult tr[data-fs-journal-id]')}
   document.addEventListener('dblclick',e=>{const row=rowFor(e.target);if(row){e.preventDefault();open(row.dataset.fsJournalId)}});
