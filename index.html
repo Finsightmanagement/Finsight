@@ -11027,7 +11027,7 @@ bind();document.addEventListener('finsight:cloud-state-loaded',bind);
       lines.some(l=>!Number.isFinite(l.amount)||l.amount<=0||Math.abs(Math.round(l.amount*100)-l.amount*100)>0.00001)){
       feedback('Enter valid positive amounts to two decimal places.');return;
     }
-    if(source==='Cheque'&&!ref){feedback('Cheque number is required.');return}
+    
     busy=true;byId('fsBankSave').disabled=true;
     try{
       const args={
