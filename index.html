@@ -6228,16 +6228,40 @@ async function fsCoaLoadStatement(accountId){
     let rows='';
     fsCoaStatementTitle=a.name;
     fsCoaStatementData=[['Date','Reference','Description','Corresponding Account','Debit','Credit','Running Balance'],['','Opening Balance','','', '', '',opening.toFixed(2)]];
+    // Consolidate posted sales only on sales clearing/collection statements.
+    // Keep settlements, transfers and adjustments individually visible and retain original journal drill-down.
+    const dailySalesAccount=/^sales\s+(?:clearing|collections?)(?:\s|[-—–:]|$)/i.test(String(a.name||'').trim());
+    const displayRows=[],dailyGroups=new Map();
     for(const l of movements){
       const e=entryMap.get(String(l.journal_entry_id));
       if(!e||(from&&e.entry_date<from)||(to&&e.entry_date>to))continue;
-      const d=Number(l.debit||0),c=Number(l.credit||0);deb+=d;cred+=c;
-      balance+=(creditNormal?-1:1)*(d-c);
+      const d=Number(l.debit||0),c=Number(l.credit||0);
       const ref=e.reference||e.journal_no||e.id.slice(0,8);
       const desc=l.description||e.memo||e.description||e.source_type||e.entry_type||'Journal Entry';
       const counterpart=counterpartNames(l);
-      fsCoaStatementData.push([e.entry_date,ref,desc,counterpart,d.toFixed(2),c.toFixed(2),balance.toFixed(2)]);
-      rows+=`<tr data-fs-journal-id="${esc(e.id)}" tabindex="0" style="cursor:pointer" title="Double-click to view transaction"><td>${esc(e.entry_date||'')}</td><td>${esc(ref)}</td><td>${esc(desc)}</td><td>${esc(counterpart)}</td><td style="text-align:right">${fsCoaAmount(d)}</td><td style="text-align:right">${fsCoaAmount(c)}</td><td style="text-align:right">${fsCoaAmount(balance)}</td></tr>`;
+      const item={e,d,c,ref,desc,counterpart};
+      if(dailySalesAccount&&String(e.source_type||'').trim().toLowerCase()==='sale'){
+        const date=e.entry_date;
+        let group=dailyGroups.get(date);
+        if(!group){group={date,d:0,c:0,items:[],counterparts:new Set()};dailyGroups.set(date,group);displayRows.push(group);}
+        group.d+=d;group.c+=c;group.items.push(item);
+        for(const name of counterpart.split(', '))group.counterparts.add(name);
+      }else displayRows.push(item);
+    }
+    for(const item of displayRows){
+      const {d,c}=item;deb+=d;cred+=c;balance+=(creditNormal?-1:1)*(d-c);
+      if(item.items){
+        const date=item.date,ref='Daily Sales',desc='Total Sales',counterpart=[...item.counterparts].join(', ');
+        fsCoaStatementData.push([date,ref,desc,counterpart,d.toFixed(2),c.toFixed(2),balance.toFixed(2)]);
+        rows+=`<tr><td>${esc(date)}</td><td>${esc(ref)}</td><td><button type="button" class="mini-btn" data-fs-sales-day-toggle="${esc(date)}" aria-expanded="false">Total Sales · ${item.items.length} lines</button></td><td>${esc(counterpart)}</td><td style="text-align:right">${fsCoaAmount(d)}</td><td style="text-align:right">${fsCoaAmount(c)}</td><td style="text-align:right">${fsCoaAmount(balance)}</td></tr>`;
+        for(const detail of item.items){
+          rows+=`<tr hidden data-fs-sales-day-detail="${esc(date)}" data-fs-journal-id="${esc(detail.e.id)}" tabindex="0" style="cursor:pointer;display:none" title="Double-click to view transaction"><td>${esc(date)}</td><td>${esc(detail.ref)}</td><td>${esc(detail.desc)}</td><td>${esc(detail.counterpart)}</td><td style="text-align:right">${fsCoaAmount(detail.d)}</td><td style="text-align:right">${fsCoaAmount(detail.c)}</td><td>—</td></tr>`;
+        }
+      }else{
+        const {e,ref,desc,counterpart}=item;
+        fsCoaStatementData.push([e.entry_date,ref,desc,counterpart,d.toFixed(2),c.toFixed(2),balance.toFixed(2)]);
+        rows+=`<tr data-fs-journal-id="${esc(e.id)}" tabindex="0" style="cursor:pointer" title="Double-click to view transaction"><td>${esc(e.entry_date||'')}</td><td>${esc(ref)}</td><td>${esc(desc)}</td><td>${esc(counterpart)}</td><td style="text-align:right">${fsCoaAmount(d)}</td><td style="text-align:right">${fsCoaAmount(c)}</td><td style="text-align:right">${fsCoaAmount(balance)}</td></tr>`;
+      }
     }
     fsCoaStatementData.push(['','Period Totals','','',deb.toFixed(2),cred.toFixed(2),balance.toFixed(2)]);
     const tableStyle='width:100%;border-collapse:collapse;min-width:870px;font-variant-numeric:tabular-nums';
@@ -6248,6 +6272,15 @@ async function fsCoaLoadStatement(accountId){
       <div class="card" style="padding:15px"><div class="muted">Closing Balance</div><b>KSh ${fsCoaAmount(balance)}</b></div>
     </div>
        <div id="fsCoaStatementTransactions" class="fs-account-statement-scroll" style="overflow:auto;flex:1 1 auto;min-height:0;max-height:none;overscroll-behavior:contain"><table style="${tableStyle};border-collapse:separate;border-spacing:0"><thead style="position:sticky;top:0;z-index:4;background:var(--card,#fff)"><tr><th>Date</th><th>Reference</th><th>Description</th><th>Corresponding Account</th><th>Debit</th><th>Credit</th><th>Running Balance</th></tr></thead><tbody><tr><td></td><td><b>Opening Balance</b></td><td></td><td></td><td></td><td></td><td style="text-align:right"><b>${fsCoaAmount(opening)}</b></td></tr>${rows||'<tr><td colspan="7">No posted transactions in selected period.</td></tr>'}<tr><td colspan="4"><b>Period Totals / Closing Balance</b></td><td style="text-align:right"><b>${fsCoaAmount(deb)}</b></td><td style="text-align:right"><b>${fsCoaAmount(cred)}</b></td><td style="text-align:right"><b>${fsCoaAmount(balance)}</b></td></tr></tbody></table></div>`;
+    out.querySelectorAll('[data-fs-sales-day-toggle]').forEach(button=>{
+      button.onclick=()=>{
+        const expanded=button.getAttribute('aria-expanded')==='true';
+        button.setAttribute('aria-expanded',String(!expanded));
+        out.querySelectorAll('[data-fs-sales-day-detail]').forEach(row=>{
+          if(row.dataset.fsSalesDayDetail===button.dataset.fsSalesDayToggle){row.hidden=expanded;row.style.display=expanded?'none':'table-row';}
+        });
+      };
+    });
   }catch(error){if(request!==fsCoaStatementRequest)return;out.textContent='Unable to load account statement: '+(error.message||String(error));console.error('[FinSight account statement]',error);}
 }
 function renderCloudCoaActions(){
